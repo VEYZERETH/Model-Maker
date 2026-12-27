@@ -66,7 +66,7 @@ export function inflate(pic){
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)inside[y*W+x]=pic.mask(Math.floor((x-.5)/k),Math.floor((y-.5)/k))?1:0;
   for(let n=0;n<500;n++)for(let p=W;p<N-W;p++)if(inside[p])u[p]+=1.9*((u[p-1]+u[p+1]+u[p-W]+u[p+W]+2)/4-u[p]);
   // Characters (two views) keep their full roundness; single objects are flattened
-  const human=pic.back&&pic.h>pic.w*.9;
+  const human=(pic.back||pic.side)&&pic.h>pic.w*.9,P=pic.side,tall=2*pic.h/Math.max(pic.w,pic.h);
   const cap=(human?1.1:pic.back?.65:.5)*Math.sqrt(u.reduce((a,b)=>Math.max(a,b),0))||1,s=2/Math.max(W,H);
   const pos=[],uv=[],front=[],back=[],made=new Map(),rim=new Set();
   const vert=(key,x,y,z)=>{
@@ -74,12 +74,15 @@ export function inflate(pic){
     if(n===undefined){n=made.size;made.set(key,n);const a=(x-.5)/(W-2),v=1-(y-.5)/(H-2);
       if(!z)rim.add(n*2);
       // Feet point forward
-      const t=human?Math.min(1,Math.max(0,(.09-(H-1.5-y)/(H-2))/.06)):0;
+      const t=human&&!P?Math.min(1,Math.max(0,(.09-(H-1.5-y)/(H-2))/.06)):0;
       for(const side of [1,-1]){let d=sculpt&&z?sculpt((x-.5)/k,(y-.5)/k,z*s,side):z*s;
-        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));pos.push((x-W/2)*s,(H/2-y)*s,side*d+(side>0?t*.08:0));uv.push(side>0?a:1-a,v);}}
+        let off=0;
+        if(P){const [mid,half]=P[Math.round(Math.min(1,Math.max(0,(y-.5)/(H-2)))*(P.length-1))];off=mid*tall;
+          if(z){const D=Math.max(.004,half*tall);d=D*Math.tanh(z*s/(D*.6));}}
+        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));pos.push((x-W/2)*s,(H/2-y)*s,side*d+off+(side>0?t*.08:0));uv.push(side>0?a:1-a,v);}}
     return n*2;
   };
-  const sculpt=human?sculptHuman(pic):null,detail=pic.back?relief(pic,2*pic.h/Math.max(pic.w,pic.h)):null;
+  const sculpt=human&&!P?sculptHuman(pic):null,detail=pic.back?relief(pic,2*pic.h/Math.max(pic.w,pic.h)):null;
   // Marching squares: smooth outline, and thin fingers stay in one piece
   for(let p=0;p<N-W-1;p++){
     const c=[p,p+1,p+W+1,p+W];if(!c.some(q=>inside[q]))continue;

@@ -20,9 +20,9 @@ export function setupPaint({view,camera,orbit,gizmo,rig,say}){
       col.needsUpdate=true;g.setAttribute('color',col);}
   }
   function show(on){
-    for(const [m,mat] of saved){m.material=mat;m.geometry.deleteAttribute('color');}saved=[];
+    for(const [m,mat,col] of saved){m.material=mat;if(col)m.geometry.setAttribute('color',col);else m.geometry.deleteAttribute('color');}saved=[];
     if(!on)return;const flat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
-    for(const m of skins()){saved.push([m,m.material]);m.material=flat;}heat();
+    for(const m of skins()){saved.push([m,m.material,m.geometry.attributes.color]);m.geometry.deleteAttribute('color');m.material=flat;}heat();
   }
   function neighbours(g){
     if(!links.has(g)){const l=Array.from({length:g.attributes.position.count},()=>new Set()),I=g.index;

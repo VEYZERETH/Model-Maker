@@ -62,7 +62,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
         p=joint(clean(name+(i+1)),p,from.clone().add(off));});}
     part='all';say(Title+' added. Drag its dots into place.');
   }
-  let pending=null;
+  let pending=null,chosen=null;
   function reparent(child,parent){
     let inside=false;child.traverse(o=>{if(o===parent)inside=true;});
     if(inside||child===bones[0]){say('That bone cannot go there.');return;}
@@ -136,7 +136,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       for(let n=0;n<A.count;n++){
         v.fromBufferAttribute(A,n);const best=new Map();
         for(const s of segs){const d=s.line.closestPointToPoint(v,true,q).distanceToSquared(v);if(!(best.get(s.i)<=d))best.set(s.i,d);}
-        const top=[...best].sort((a,b)=>a[1]-b[1]).slice(0,4),w=top.map(([,d])=>1/(d*d*d+1e-18)),sum=w.reduce((a,b)=>a+b,0);
+        const top=[...best].sort((a,b)=>a[1]-b[1]).slice(0,4),w=top.map(([,d])=>1/(d*d+1e-12)),sum=w.reduce((a,b)=>a+b,0);
         for(let k=0;k<4;k++){ids.push(top[k]?.[0]||0);ws.push(top[k]?w[k]/sum:0);}
       }
       g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(ws,4));
@@ -158,6 +158,14 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       [...dots.children].filter(d=>gone.has(d.userData.bone)).forEach(d=>dots.remove(d));sel=null;history=[];},
     rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},
     addPart,
+    finger(key){const [side,name]=key.split(':');chosen=new RegExp('^'+side+(name==='All'?'(Thumb|Index|Middle|Ring|Little)':name));
+      if(!bones.some(b=>chosen.test(b.name))){say('Start a Human rig first.');return;}
+      PARTS.finger=name==='All'?new RegExp('^'+side+'(Hand|Thumb|Index|Middle|Ring|Little)'):chosen;part='finger';look();},
+    curl(a){if(!bound){say('Press Bind first, then curl.');return;}
+      for(const b of bones.filter(b=>chosen?.test(b.name))){const s=b.name.startsWith('Left')?1:-1;
+        const roots=bones.filter(r=>r.name.startsWith(s>0?'Left':'Right')&&/(Index|Little)1$/.test(r.name)).map(world);
+        const flat=roots.length>1&&Math.abs(roots[0].z-roots[1].z)>Math.abs(roots[0].y-roots[1].y);
+        b.rotation.set(0,flat?0:-s*a,flat?-s*a:0);}},
     setParent(){if(!sel||bound){say('Tap the bone to move first, before Bind.');return;}pending=sel;say('Now tap the new parent for '+sel.name+'.');},
     rename(){if(!sel||bound){say('Tap a dot first, before Bind.');return;}const n=prompt('Bone name',sel.name);if(n&&n!==sel.name){sel.name=clean(n);say('Renamed to '+sel.name+'.');}},
     list(){const depth=b=>b.parent?.isBone?depth(b.parent)+1:0,all=[];bones[0]?.traverse(b=>{if(b.isBone)all.push(['· '.repeat(depth(b))+b.name,b]);});return all;},

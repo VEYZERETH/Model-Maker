@@ -11,7 +11,7 @@ import {setupProject} from './project.js';
 import {setupPaint} from './paint.js';
 import {setupSculpt} from './sculpt.js';
 import {setupRig} from './rig.js';
-import {split} from './views.js';
+import {split,findViews,profile,panelTop,stripSheet} from './views.js';
 import {strip} from './strip.js';
 
 const $=s=>document.querySelector(s), view=$('#view'), say=t=>$('#msg').textContent=t;
@@ -92,11 +92,18 @@ function deshadow(c){
 async function readPicture(file){
   let c=await toCanvas(file);
   const data=c.getContext('2d').getImageData(0,0,c.width,c.height);
-  if(strip(data.data,c.width,c.height))c.getContext('2d').putImageData(data,0,0);
+  // a reference sheet has its own gentler background removal and ignores the close-up panels
+  const top=panelTop(data.data,c.width,c.height),upper=data.data.slice(0,c.width*top*4);stripSheet(upper,c.width,top);
+  let sheet=findViews(upper,c.width,top);
+  if(sheet)c.height=top;
+  else if(strip(data.data,c.width,c.height))c.getContext('2d').putImageData(data,0,0);
   else c=await toCanvas(await isolate(file));
-  const now=c.getContext('2d').getImageData(0,0,c.width,c.height),two=split(now.data,c.width,c.height);
-  let backView=null;
-  if(two){
+  const now=c.getContext('2d').getImageData(0,0,c.width,c.height),two=sheet?null:split(now.data,c.width,c.height);
+  let backView=null,side=null;
+  const cut=px=>{const v=document.createElement('canvas');v.width=c.width;v.height=c.height;v.getContext('2d').putImageData(new ImageData(px,c.width,c.height),0,0);return deshadow(crop(v));};
+  if(sheet){const s=cut(sheet.side);side=profile(s.getContext('2d').getImageData(0,0,s.width,s.height).data,s.width,s.height);
+    if(sheet.back)backView=cut(sheet.back);c=cut(sheet.front);
+  }else if(two){
     const [f,b]=two.map(px=>{const v=document.createElement('canvas');v.width=c.width;v.height=c.height;
       v.getContext('2d').putImageData(new ImageData(px,c.width,c.height),0,0);return crop(v);});
     c=deshadow(f);backView=deshadow(b);
@@ -105,7 +112,7 @@ async function readPicture(file){
   const small=document.createElement('canvas');small.width=w;small.height=h;small.getContext('2d').drawImage(c,0,0,w,h);
   const d=small.getContext('2d').getImageData(0,0,w,h).data;c=small;
   const mask=(x,y)=>x>=0&&y>=0&&x<c.width&&y<c.height&&d[(y*c.width+x)*4+3]>127;
-  return {c:finish(c,w,h),mask,w,h,back:backView&&finish(backView,w,h)};
+  return {c:finish(c,w,h),mask,w,h,back:backView&&finish(backView,w,h),side};
 }
 function spin({mask,w,h}){
   const pts=[];
@@ -126,7 +133,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.back?'Two views joined into one model. (version 16)':'Made from your picture. (version 16)');}
+    say(pic.side?'Front, back and side views joined. (version 17)':pic.back?'Two views joined into one model. (version 17)':'Made from your picture. (version 17)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -164,7 +171,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
   await new Promise(r=>setTimeout(r));if(await project.resume())return;
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 16. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 17. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}finally{project.ready();}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -240,3 +247,8 @@ const pivot=base=>{
   if(base)c.y=geo.boundingBox.min.y;geo.translate(-c.x,-c.y,-c.z);
   const move=c.clone().multiply(picked.scale).applyQuaternion(picked.quaternion);picked.geometry=geo;picked.position.add(move);say('Pivot moved.');};
 $('#pbase').onclick=()=>pivot(true);$('#pmid').onclick=()=>pivot(false);
+
+// Finger section
+document.querySelectorAll('[data-finger]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-finger]').forEach(x=>x.classList.toggle('on',x===b));rig.finger(b.dataset.finger);$('#curl').value=0;});
+$('#curl').oninput=e=>rig.curl(+e.target.value);
