@@ -25,7 +25,7 @@ new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.se
   renderer.domElement.style.cssText='width:100%;height:100%';camera.aspect=w/h;camera.updateProjectionMatrix();}).observe(view);
 renderer.setAnimationLoop(()=>{rig?.update();renderer.render(scene,camera);});
 
-let picked=null,rig;
+let picked=null,rig,sample=null;
 const pick=o=>{picked=o;o?gizmo.attach(o):gizmo.detach();};
 const add=o=>{parts.add(o);pick(o);};
 const mat=(extra={})=>new THREE.MeshStandardMaterial({color:$('#color').value,...extra});
@@ -114,7 +114,10 @@ function spin({mask,w,h}){
 }
 for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);m.position.y=1;add(m);say(pic.back?'Two views joined into one model. (version 7)':'Made from your picture. (version 7)');}
+  try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);rig.clear();if(sample){parts.remove(sample);sample=null;pick(null);}
+    m.position.y=1;add(m);
+    if(id==='#cut'&&pic.back&&pic.h>pic.w*.9){rig.start('human');rig.look(false);}
+    say(pic.back?'Two views joined into one model. (version 8)':'Made from your picture. (version 8)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -140,20 +143,6 @@ $('#back').onchange=async e=>{const f=e.target.files[0],m=picked;e.target.value=
   if(!Array.isArray(m?.material)){say('Select a picture model first.');return;}
   try{m.material[1].map=backTexture((await readPicture(f)).c);say('Back picture added.');}catch{say('Could not read that back picture.');}};
 
-// Pull the bottom of a character forward so shoes have length and a sloped top
-$('#feet').onclick=()=>{
-  const m=picked;
-  if(!Array.isArray(m?.material)||m.isSkinnedMesh||m.userData.feet){say('Select an unrigged character that has no shaped feet yet.');return;}
-  const g=m.geometry,P=g.attributes.position;g.computeBoundingBox();
-  const low=g.boundingBox.min.y,h=g.boundingBox.max.y-low;
-  for(let i=0;i<P.count;i++){
-    const t=Math.min(1,Math.max(0,(.12-(P.getY(i)-low)/h)/.09)),z=P.getZ(i);
-    if(t&&z>=0)P.setZ(i,z*(1+2*t)+.045*h*t);
-  }
-  P.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
-  m.userData.feet=true;say('Feet shaped. Look from the side, then rig. (version 7)');
-};
-
 orbit.zoomToCursor=true;orbit.minDistance=.15;camera.near=.02;camera.updateProjectionMatrix();
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-tab]').forEach(x=>{
   x.classList.toggle('on',x===b);$('#'+x.dataset.tab).hidden=x!==b;}));
@@ -165,5 +154,5 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
 (async()=>{try{
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 7. Your character is ready to rig.');
-}catch(e){console.error(e);say('Version 7. Add a shape or a picture.');}})();
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 8. Your character is ready to rig.');
+}catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}})();
