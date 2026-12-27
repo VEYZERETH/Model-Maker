@@ -5,6 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
+import {strip} from './strip.js';
+
 const $=s=>document.querySelector(s), view=$('#view'), say=t=>$('#msg').textContent=t;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2)); view.append(renderer.domElement);
@@ -60,12 +62,18 @@ function crop(src){
   const c=document.createElement('canvas');c.width=x1-x0+1;c.height=y1-y0+1;
   c.getContext('2d').drawImage(src,-x0,-y0);return c;
 }
+async function toCanvas(blob){
+  const img=await createImageBitmap(blob),k=Math.min(1,512/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
+}
 async function readPicture(file){
-  const img=await createImageBitmap(await isolate(file)),k=Math.min(1,512/Math.max(img.width,img.height));
-  let c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);c=crop(c);
-  const g=c.getContext('2d');
-  const d=g.getImageData(0,0,c.width,c.height).data;
+  let c=await toCanvas(file);
+  const data=c.getContext('2d').getImageData(0,0,c.width,c.height);
+  if(strip(data.data,c.width,c.height))c.getContext('2d').putImageData(data,0,0);
+  else c=await toCanvas(await isolate(file));
+  c=crop(c);
+  const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
   const mask=(x,y)=>x>=0&&y>=0&&x<c.width&&y<c.height&&d[(y*c.width+x)*4+3]>127;
   return {c,mask,w:c.width,h:c.height};
 }
@@ -101,7 +109,7 @@ function spin({mask,w,h}){
 }
 for(const [id,make] of [['#cut',cutout],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const m=make(await readPicture(f));m.position.y=1;add(m);say('Made from your picture.');}
+  try{const m=make(await readPicture(f));m.position.y=1;add(m);say('Made from your picture. (version 3)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
