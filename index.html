@@ -10,10 +10,10 @@ button,label{background:#35455a;color:inherit;border:0;border-radius:6px;padding
 .on{background:#ffb43a;color:#24303f}input[type=file]{display:none}input[type=color]{width:44px;height:38px}
 #msg{padding:8px;padding-top:calc(8px + env(safe-area-inset-top))}
 </style></head><body>
-<div id="msg">Version 3. Add a shape or a picture. Tap a part to select it.</div><div id="view"></div>
+<div id="msg">Version 4. Add a shape or a picture. Tap a part to select it.</div><div id="view"></div>
 <nav>
 <button data-add="box">Box</button><button data-add="ball">Ball</button><button data-add="tube">Tube</button><button data-add="cone">Cone</button><button data-add="ring">Ring</button>
-<label>Picture cutout<input id="cut" type="file" accept="image/*"></label>
+<label>Picture to 3D<input id="cut" type="file" accept="image/*"></label>
 <label>Picture spin<input id="spin" type="file" accept="image/*"></label>
 </nav>
 <nav>
@@ -23,6 +23,10 @@ button,label{background:#35455a;color:inherit;border:0;border-radius:6px;padding
 <label>Import GLB<input id="imp" type="file" accept=".glb"></label>
 <button id="glb">Save GLB</button><button id="stl">Save STL</button>
 </nav>
+<nav><label>Back picture<input id="back" type="file" accept="image/*"></label>
+<span>Thickness <input id="thick" type="range" min="0.1" max="2" step="0.05" value="1"></span>
+<select id="rig" style="font:inherit;padding:8px"><option value="">Rig…</option><option value="human">Human</option><option value="animal">Animal</option><option value="creature">Creature</option></select>
+<button id="arms">+ Arms</button><button id="joint">+ Joint</button><button id="bind">Bind</button></nav>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="app.js"></script>
 </body></html>

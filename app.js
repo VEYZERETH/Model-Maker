@@ -5,6 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
+import {inflate,backTexture} from './inflate.js';
+import {setupRig} from './rig.js';
 import {strip} from './strip.js';
 
 const $=s=>document.querySelector(s), view=$('#view'), say=t=>$('#msg').textContent=t;
@@ -14,15 +16,15 @@ const scene=new THREE.Scene(); scene.background=new THREE.Color('#2d3b4e');
 const camera=new THREE.PerspectiveCamera(50,1,.1,200); camera.position.set(4,3,6);
 const sun=new THREE.DirectionalLight(0xffffff,2); sun.position.set(3,6,4);
 const parts=new THREE.Group();
-scene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.6),sun,new THREE.GridHelper(10,10),parts);
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.6),sun,new THREE.GridHelper(10,10,0x667788,0x667788),parts);
 const orbit=new OrbitControls(camera,renderer.domElement);
 const gizmo=new TransformControls(camera,renderer.domElement); scene.add(gizmo.getHelper());
 gizmo.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);
 new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);
   renderer.domElement.style.cssText='width:100%;height:100%';camera.aspect=w/h;camera.updateProjectionMatrix();}).observe(view);
-renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+renderer.setAnimationLoop(()=>{rig?.update();renderer.render(scene,camera);});
 
-let picked=null;
+let picked=null,rig;
 const pick=o=>{picked=o;o?gizmo.attach(o):gizmo.detach();};
 const add=o=>{parts.add(o);pick(o);};
 const mat=(extra={})=>new THREE.MeshStandardMaterial({color:$('#color').value,...extra});
@@ -39,14 +41,15 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||down[2]||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
   const r=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
+  if(rig.tap(ray))return;
   let o=ray.intersectObjects(parts.children,true)[0]?.object;
   while(o&&o.parent!==parts)o=o.parent;
   pick(o||null);
 });
 
 $('#color').oninput=e=>picked?.traverse(o=>{if(o.material&&!Array.isArray(o.material)&&!o.material.map){o.material=o.material.clone();o.material.color.set(e.target.value);}});
-$('#copy').onclick=()=>{if(!picked)return;const c=picked.clone();c.position.x+=.6;add(c);};
-$('#del').onclick=()=>{if(picked){parts.remove(picked);pick(null);}};
+$('#copy').onclick=()=>{if(!picked||picked.isSkinnedMesh)return;const c=picked.clone();c.position.x+=.6;add(c);};
+$('#del').onclick=()=>{if(picked){if(rig.owns(picked))rig.clear();parts.remove(picked);pick(null);}};
 
 // Picture tools: find the subject, then build a mesh from its outline
 async function isolate(file){
@@ -77,27 +80,6 @@ async function readPicture(file){
   const mask=(x,y)=>x>=0&&y>=0&&x<c.width&&y<c.height&&d[(y*c.width+x)*4+3]>127;
   return {c,mask,w:c.width,h:c.height};
 }
-function outline({mask,w,h}){
-  const next=new Map(),edge=(a,b,c,d)=>{const k=a+','+b;(next.get(k)||next.set(k,[]).get(k)).push([c,d]);};
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask(x,y)){
-    if(!mask(x,y-1))edge(x,y,x+1,y); if(!mask(x+1,y))edge(x+1,y,x+1,y+1);
-    if(!mask(x,y+1))edge(x+1,y+1,x,y+1); if(!mask(x-1,y))edge(x,y+1,x,y);}
-  let best=[],size=0;
-  for(const start of next.keys()){
-    const loop=[];let k=start,p;
-    while((p=next.get(k)?.pop())){loop.push(p);k=p+'';}
-    const area=Math.abs(loop.reduce((s,[x,y],i)=>{const [a,b]=loop[(i+1)%loop.length];return s+x*b-a*y;},0));
-    if(area>size){size=area;best=loop;}
-  }
-  return best.filter((_,i)=>i%3===0).map(([x,y])=>new THREE.Vector2(x,h-y));
-}
-function cutout(pic){
-  const pts=outline(pic);if(pts.length<3)throw 0;
-  const geo=new THREE.ExtrudeGeometry(new THREE.Shape(pts),{depth:Math.max(pic.w,pic.h)*.12,bevelEnabled:false});
-  const tex=new THREE.CanvasTexture(pic.c);tex.colorSpace=THREE.SRGBColorSpace;tex.repeat.set(1/pic.w,1/pic.h);
-  geo.center();const s=2/Math.max(pic.w,pic.h);geo.scale(s,s,s);
-  return new THREE.Mesh(geo,[new THREE.MeshStandardMaterial({map:tex}),mat()]);
-}
 function spin({mask,w,h}){
   const pts=[];
   for(let y=h-1;y>=0;y-=3){let a=-1,b=-1;for(let x=0;x<w;x++)if(mask(x,y)){if(a<0)a=x;b=x;}
@@ -107,9 +89,9 @@ function spin({mask,w,h}){
   const geo=new THREE.LatheGeometry(pts,48);geo.center();const s=2/Math.max(w,h);geo.scale(s,s,s);
   return new THREE.Mesh(geo,mat({side:THREE.DoubleSide}));
 }
-for(const [id,make] of [['#cut',cutout],['#spin',spin]])$(id).onchange=async e=>{
+for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const m=make(await readPicture(f));m.position.y=1;add(m);say('Made from your picture. (version 3)');}
+  try{const m=make(await readPicture(f));m.position.y=1;add(m);say('Made from your picture. (version 4)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -126,3 +108,11 @@ $('#glb').onclick=async()=>save(await new GLTFExporter().parseAsync(parts,{binar
 $('#stl').onclick=()=>{parts.updateMatrixWorld(true);save(new STLExporter().parse(parts,{binary:true}),'model.stl');};
 addEventListener('beforeunload',e=>{if(parts.children.length)e.preventDefault();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+
+rig=setupRig({scene,parts,gizmo,say,pick,getPicked:()=>picked});
+$('#rig').onchange=e=>{rig.start(e.target.value);e.target.value='';};
+$('#bind').onclick=rig.bind;$('#arms').onclick=rig.arms;$('#joint').onclick=rig.add;
+$('#thick').oninput=e=>{if(picked&&!picked.isSkinnedMesh)picked.scale.z=+e.target.value;};
+$('#back').onchange=async e=>{const f=e.target.files[0],m=picked;e.target.value='';if(!f)return;
+  if(!Array.isArray(m?.material)){say('Select a picture model first.');return;}
+  try{m.material[1].map=backTexture((await readPicture(f)).c);say('Back picture added.');}catch{say('Could not read that back picture.');}};
