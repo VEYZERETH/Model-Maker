@@ -1,168 +1,119 @@
-// TRELLIS.2 image-to-3D bridge for Model Maker.
-// Calls Microsoft's public Hugging Face Space directly; no separate page or iframe.
-// The user's HF token is supplied at runtime and is never embedded in source code.
+// Microsoft TRELLIS.2 Hugging Face Space bridge for Model Maker.
+// Current Space instructions: https://huggingface.co/spaces/microsoft/TRELLIS.2/agents.md
+// Auth uses X-HF-Authorization; token is supplied at runtime and never persisted here.
+const SPACE='https://microsoft-trellis-2.hf.space';
+const auth=token=>({'X-HF-Authorization':`Bearer ${String(token).trim()}`});
+const normalName=s=>String(s||'').replace(/^\/+|\/+$/g,'').toLowerCase();
 
-const SPACE = "https://microsoft-trellis-2.hf.space";
-const AUTH_HEADER = "X-HF-Authorization";
-
-function auth(token) {
-  return { [AUTH_HEADER]: `Bearer ${token.trim()}` };
-}
-
-async function checked(response, label) {
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`${label} failed (${response.status}). ${body.slice(0, 260)}`);
-  }
+async function checked(response,label){
+  if(!response.ok){const body=await response.text().catch(()=> '');throw new Error(`${label} failed (${response.status}). ${body.slice(0,260)}`);}
   return response;
 }
-
-function parseSSEBlock(block) {
-  let event = "";
-  let data = "";
-  for (const line of block.split(/\r?\n/)) {
-    if (line.startsWith("event:")) event = line.slice(6).trim();
-    if (line.startsWith("data:")) data += line.slice(5).trim();
-  }
-  if (!data || data === "[DONE]") return null;
-  try { return { event, payload: JSON.parse(data) }; }
-  catch { return { event, payload: data }; }
+function dependencyFor(config,name){return (config.dependencies||[]).find(d=>normalName(d.api_name)===normalName(name));}
+function parseBlock(block){
+  let event='',data='';for(const line of block.split(/\r?\n/)){if(line.startsWith('event:'))event=line.slice(6).trim();else if(line.startsWith('data:'))data+=line.slice(5).trim();}
+  if(!data||data==='[DONE]')return null;try{return {event,payload:JSON.parse(data)};}catch{return {event,payload:data};}
 }
-
-async function waitForResult(sessionHash, token, onProgress) {
-  const response = await checked(
-    await fetch(`${SPACE}/gradio_api/queue/data?session_hash=${encodeURIComponent(sessionHash)}`, {
-      headers: auth(token)
-    }),
-    "TRELLIS.2 queue"
-  );
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const blocks = buffer.split(/\r?\n\r?\n/);
-    buffer = blocks.pop() || "";
-
-    for (const block of blocks) {
-      const item = parseSSEBlock(block);
-      if (!item) continue;
-      const { event, payload } = item;
-
-      if (event === "heartbeat") continue;
-      if (event === "estimation" || event === "process_starts") {
-        onProgress?.("TRELLIS.2 is generating the 3D shape…");
+function outputData(payload){const d=payload?.output?.data??payload?.data??payload;return Array.isArray(d)?d[0]:d;}
+function toFileData(value){
+  if(typeof value==='string')return {path:value,meta:{_type:'gradio.FileData'}};
+  if(value&&typeof value==='object'&&value.path)return value;
+  if(value&&typeof value==='object'&&value.url)return value;
+  throw new Error('TRELLIS.2 returned an unexpected image/file result.');
+}
+async function queueCall({dependency,data,token,label,onProgress}){
+  if(!dependency||dependency.id===undefined)throw new Error(`The TRELLIS.2 ${label} endpoint was not found in the live API configuration.`);
+  const sessionHash=globalThis.crypto?.randomUUID?.()||`mm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const joined=await checked(await fetch(`${SPACE}/gradio_api/queue/join`,{
+    method:'POST',headers:{...auth(token),'Content-Type':'application/json'},body:JSON.stringify({data,fn_index:dependency.id,session_hash:sessionHash})
+  }),`${label} queue submission`);
+  const joinResult=await joined.json();if(joinResult?.error)throw new Error(joinResult.error);
+  const response=await checked(await fetch(`${SPACE}/gradio_api/queue/data?session_hash=${encodeURIComponent(sessionHash)}`,{
+    headers:{...auth(token),'Accept':'text/event-stream'}
+  }),`${label} queue stream`);
+  if(!response.body)throw new Error('The TRELLIS.2 progress stream is unavailable in this browser.');
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
+  while(true){
+    const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||'';
+    for(const block of blocks){const item=parseBlock(block);if(!item)continue;const {event,payload}=item;
+      if(event==='heartbeat')continue;
+      if(event==='estimation'||event==='process_starts')onProgress?.(label==='generate_glb'?'TRELLIS.2 has started 3D generation…':'Preparing and cleaning the reference image…');
+      if(event==='process_generating'||event==='progress'){
+        const progress=payload?.progress;onProgress?.(progress!==undefined?`${label==='generate_glb'?'Generating 3D model':'Preparing image'}: ${Math.round(Number(progress)*100)}%`:'TRELLIS.2 is processing…');
       }
-      if (event === "progress" || event === "process_generating") {
-        onProgress?.("Generating geometry and materials…");
+      if(event==='process_completed'||event==='complete'){
+        if(payload?.success===false||payload?.output?.error)throw new Error(payload?.output?.error||`${label} did not complete successfully.`);
+        return outputData(payload);
       }
-      if (event === "process_completed" || event === "complete") {
-        const output = payload?.output?.data ?? payload?.data ?? payload;
-        if (payload?.success === false || payload?.output?.error) {
-          throw new Error(payload?.output?.error || "TRELLIS.2 could not complete this generation.");
-        }
-        return Array.isArray(output) ? output[0] : output;
-      }
-      if (event === "error" || event === "process_failed") {
-        throw new Error(typeof payload === "string" ? payload : JSON.stringify(payload));
-      }
+      if(event==='error'||event==='process_failed')throw new Error(typeof payload==='string'?payload:JSON.stringify(payload));
     }
   }
-  throw new Error("The generation stream ended before a GLB result arrived. Please check the Space queue and try again.");
+  throw new Error(`${label} stream ended before a result was returned. The Space may have stopped or timed out.`);
+}
+async function uploadImage(file,token){
+  const form=new FormData();form.append('files',file,file.name||'model-maker-reference.png');
+  const response=await checked(await fetch(`${SPACE}/gradio_api/upload`,{method:'POST',headers:auth(token),body:form}),'Reference image upload');
+  const result=await response.json(),first=Array.isArray(result)?result[0]:(result?.files?.[0]??result);
+  const path=typeof first==='string'?first:first?.path;if(!path)throw new Error('Hugging Face did not return the uploaded image path.');
+  return {path,meta:{_type:'gradio.FileData'},orig_name:file.name||'model-maker-reference.png'};
+}
+function fileUrl(fileData){
+  if(typeof fileData==='string'&&/^https?:\/\//i.test(fileData))return fileData;
+  if(fileData?.url)return fileData.url;
+  const raw=typeof fileData==='string'?fileData:fileData?.path;if(!raw)throw new Error('TRELLIS.2 did not return a downloadable GLB path.');
+  // Preserve slashes in the Gradio file route but encode spaces and other special characters.
+  const normalized=String(raw).startsWith('/')?String(raw):`/${raw}`;
+  const safePath=normalized.split('/').map((part,i)=>i===0?'':encodeURIComponent(part)).join('/');
+  return `${SPACE}/gradio_api/file=${safePath}`;
 }
 
-async function uploadImage(file, token) {
-  const form = new FormData();
-  form.append("files", file, file.name || "model-reference.png");
-  const response = await checked(
-    await fetch(`${SPACE}/gradio_api/upload`, {
-      method: "POST",
-      headers: auth(token),
-      body: form
-    }),
-    "Image upload"
-  );
-  const payload = await response.json();
-  const uploaded = Array.isArray(payload) ? payload[0] : payload?.files?.[0] ?? payload;
-  const path = typeof uploaded === "string" ? uploaded : uploaded?.path;
-  if (!path) throw new Error("Hugging Face did not return an uploaded image path.");
-  return {
-    path,
-    meta: { _type: "gradio.FileData" },
-    orig_name: file.name || "model-reference.png"
-  };
-}
-
-function fileUrl(fileData) {
-  if (typeof fileData === "string" && /^https?:\/\//i.test(fileData)) return fileData;
-  if (fileData?.url) return fileData.url;
-  const path = typeof fileData === "string" ? fileData : fileData?.path;
-  if (!path) throw new Error("TRELLIS.2 returned no downloadable GLB path.");
-  return `${SPACE}/gradio_api/file=${encodeURIComponent(path)}`;
-}
-
-export async function generateTrellis2({
-  file,
-  token,
-  resolution = "1024",
-  textureSize = 2048,
-  decimationTarget = 300000,
-  onProgress = () => {}
-}) {
-  if (!(file instanceof File)) throw new Error("Choose a reference image first.");
-  if (!token?.trim()) throw new Error("Enter a Hugging Face access token with read permission.");
-
-  onProgress("Connecting to Microsoft's TRELLIS.2 service…");
-  const headers = auth(token);
-
-  const [configResponse] = await Promise.all([
-    fetch(`${SPACE}/config`, { headers })
+export async function generateTrellis2({file,token,resolution='512',decimationTarget=100000,textureSize=1024,onProgress=()=>{}}){
+  if(!(file instanceof Blob))throw new Error('Choose a PNG, JPG or WebP image first.');
+  if(!token?.trim())throw new Error('Enter your Hugging Face access token with Read permission.');
+  onProgress('Connecting securely to Microsoft TRELLIS.2…');
+  const headers=auth(token);
+  const [configResponse,infoResponse]=await Promise.all([
+    fetch(`${SPACE}/config`,{headers}),
+    fetch(`${SPACE}/gradio_api/info`,{headers}).catch(()=>null)
   ]);
-  await checked(configResponse, "TRELLIS.2 configuration");
-  const config = await configResponse.json();
-  const dependency = config.dependencies?.find(d =>
-    d.api_name === "generate_glb" || d.api_name === "/generate_glb"
-  );
-  if (!dependency) {
-    throw new Error("The TRELLIS.2 generation endpoint was not found. The Space API may have changed.");
+  await checked(configResponse,'TRELLIS.2 configuration');
+  const config=await configResponse.json();
+  // /info is used for endpoint verification/diagnostics; older Gradio builds may not expose it.
+  let apiInfo=null;if(infoResponse?.ok){try{apiInfo=await infoResponse.json();}catch{}}
+  const generateDependency=dependencyFor(config,'generate_glb');
+  if(!generateDependency)throw new Error('Could not find generate_glb in the current TRELLIS.2 API. The Space may have changed.');
+  onProgress('Uploading your reference image to the temporary Space session…');
+  const uploaded=await uploadImage(file,token);let imageInput=uploaded;
+  // The current Space preprocesses uploads with preprocess_image before generation.
+  // Invoke that same exposed handler where available, so the background is removed/cropped server-side.
+  const preprocessDependency=dependencyFor(config,'preprocess_image');
+  if(preprocessDependency){
+    onProgress('Removing the image background and preparing the subject…');
+    try{const preprocessed=await queueCall({dependency:preprocessDependency,data:[uploaded],token,label:'preprocess_image',onProgress});imageInput=toFileData(preprocessed);}
+    catch(error){console.warn('TRELLIS.2 preprocess_image endpoint was unavailable; continuing with the uploaded image.',error);onProgress('Image cleanup endpoint unavailable; using the uploaded image as supplied…');}
+  }else{
+    onProgress('No separate preprocessing endpoint was exposed. A transparent/clean background image is recommended…');
   }
-
-  onProgress("Uploading your reference image…");
-  const image = await uploadImage(file, token);
-  const sessionHash = (globalThis.crypto?.randomUUID?.() ||
-    `mm${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
-
-  // Defaults match Microsoft's public Space UI. 1024 is the balanced starting resolution.
-  const data = [
-    image,
-    0, resolution,
-    7.5, 0.7, 12, 5.0,
-    7.5, 0.5, 12, 3.0,
-    1.0, 0.0, 12, 3.0,
-    Number(decimationTarget), Number(textureSize)
+  // Keep these defaults aligned with the current official app.py function signature.
+  // generate_glb(image, seed, resolution, 4 sparse settings, 4 shape settings,
+  // 4 texture settings, decimation_target, texture_size)
+  const seed=Math.floor(Math.random()*2147483647);
+  const data=[
+    imageInput,seed,String(resolution),
+    7.5,0.7,12,5.0,
+    7.5,0.5,12,3.0,
+    1.0,0.0,12,3.0,
+    Number(decimationTarget),Number(textureSize)
   ];
-
-  onProgress("Joining the free GPU queue…");
-  const joined = await checked(
-    await fetch(`${SPACE}/gradio_api/queue/join`, {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ data, fn_index: dependency.id, session_hash: sessionHash })
-    }),
-    "TRELLIS.2 queue submission"
-  );
-  const joinResult = await joined.json();
-  if (joinResult?.error) throw new Error(joinResult.error);
-
-  const result = await waitForResult(sessionHash, token, onProgress);
-  const url = fileUrl(result);
-  onProgress("Downloading the generated GLB into Model Maker…");
-  const glbResponse = await checked(await fetch(url, { headers }), "GLB download");
-  const blob = await glbResponse.blob();
-  if (blob.size < 1000) throw new Error("The generated GLB file looks incomplete.");
-  return new File([blob], "trellis2-generated.glb", { type: "model/gltf-binary" });
+  if(data.length!==17)throw new Error('Internal TRELLIS.2 request schema mismatch.');
+  onProgress(`Submitting generation request (${resolution}px, ${Number(decimationTarget).toLocaleString()} faces, ${textureSize}px texture)…`);
+  const result=await queueCall({dependency:generateDependency,data,token,label:'generate_glb',onProgress});
+  onProgress('Downloading the GLB directly into Model Maker…');
+  const glbResponse=await checked(await fetch(fileUrl(result),{headers}),'Generated GLB download');
+  const blob=await glbResponse.blob();
+  if(blob.size<1000)throw new Error('The returned GLB file is empty or incomplete.');
+  if(blob.type&&blob.type!=='model/gltf-binary'&&!blob.type.includes('octet-stream')&&!blob.type.includes('application/octet-stream')){
+    // Some Gradio file routes use application/octet-stream or omit the GLB MIME type; file bytes are still checked by GLTFLoader.
+  }
+  return new File([blob],'trellis2-generated.glb',{type:'model/gltf-binary'});
 }

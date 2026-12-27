@@ -1,0 +1,44 @@
+MODEL MAKER — PHONE-FRIENDLY UPDATE
+
+This ZIP contains complete replacement files for the ROOT of your Model Maker repository.
+Replace these exact files:
+  index.html
+  app.js
+  rig.js
+  trellis.js
+  sw.js
+
+Do NOT put them in a new folder inside GitHub. They must stay beside the existing files such as ai.js, fit.js, inflate.js, project.js and manifest.json.
+
+PHONE INSTALL STEPS
+1. Download this ZIP to your phone.
+2. Open your Files / My Files app and extract it.
+3. Open https://github.com/VEYZERETH/Model-Maker
+4. Open the repository's main branch.
+5. Use Add file > Upload files.
+6. Select the five extracted files above. They have the same names as the existing root files, so GitHub will replace those files.
+7. Commit the upload to main.
+8. Open the deployed Model Maker app and refresh it. If the old interface remains, close the app/browser tab and reopen the GitHub Pages address. The service-worker cache version has been increased to v20.
+
+RIG DEPTH FIX
+- Select a joint dot or select its exact bone from Bone List.
+- Drag the dot normally to place it across the screen.
+- Use the Depth slider to move it toward or away from the camera.
+- X-ray ON shows all dots through the body. X-ray OFF hides dots behind the body surface.
+- Bone List remains the reliable way to select a hidden finger joint.
+- The depth change is saved to the rig's undo history when you release the slider.
+
+AI 3D
+1. Open the AI 3D tab.
+2. Choose one clear character image.
+3. Paste your Hugging Face token in the password field.
+4. For the first test use 512 resolution, 100,000 faces and 1K texture.
+5. Press Generate 3D model. The returned GLB is imported into the Model Maker viewport; it does not send you to another generator page.
+6. The token is kept only in page memory. It is not written to localStorage, sessionStorage or GitHub. Refreshing clears the token.
+
+IMPORTANT
+- Do not send the token to anyone or commit it to GitHub.
+- Hugging Face Free ZeroGPU quota is five GPU minutes per daily reset window, not five generations. TRELLIS.2 currently requests up to 240 seconds for the generation step. A completed generation is not guaranteed on every attempt, depending on queue and actual runtime.
+- TRELLIS.2 generates a 3D GLB, but that does not automatically make it game-ready or optimally riggable. Inspect the mesh before binding a skeleton.
+- This browser-side integration depends on the live Microsoft Space API and browser CORS support. If it reports a CORS, 401/403, or endpoint error, send the exact error message (never the token).
+- This package was syntax-checked locally. A real authenticated GPU generation cannot be tested without your private token and available Hugging Face quota.
