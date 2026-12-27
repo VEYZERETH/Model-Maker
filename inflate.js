@@ -60,7 +60,19 @@ function sculptHuman({c,w,h}){
     return z;
   };
 }
+// Turns the AI depth map into local relief: folds, pockets, nose and lips stand out
+function aiRelief({depth:D,mask,w,h}){
+  const R=Math.max(4,Math.round(h/16)),W=w+1,sum=new Float64Array(W*(h+1)),num=new Float64Array(W*(h+1));
+  const at=(x,y)=>D.d[Math.min(D.h-1,y*D.h/h|0)*D.w+Math.min(D.w-1,x*D.w/w|0)];
+  let lo=255,hi=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const on=mask(x,y),v=on?at(x,y):0,p=(y+1)*W+x+1;if(on){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+    sum[p]=v+sum[p-1]+sum[p-W]-sum[p-W-1];num[p]=(on?1:0)+num[p-1]+num[p-W]-num[p-W-1];}
+  const box=(t,x,y)=>{const a=Math.max(0,x-R),b=Math.min(w,x+R),c=Math.max(0,y-R),d=Math.min(h,y+R);return t[d*W+b]-t[c*W+b]-t[d*W+a]+t[c*W+a];};
+  return (px,py)=>{const x=Math.min(w-1,Math.max(0,px|0)),y=Math.min(h-1,Math.max(0,py|0));
+    if(!mask(x,y))return 0;return Math.max(-.25,Math.min(.25,(at(x,y)-box(sum,x,y)/box(num,x,y))/Math.max(20,hi-lo)));};
+}
 export function inflate(pic){
+  const ai=pic.depth?aiRelief(pic):null;
   const k=Math.min(1,420/Math.max(pic.w,pic.h)),W=Math.round(pic.w*k)+2,H=Math.round(pic.h*k)+2,N=W*H;
   const inside=new Uint8Array(N),u=new Float32Array(N);
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)inside[y*W+x]=pic.mask(Math.floor((x-.5)/k),Math.floor((y-.5)/k))?1:0;
@@ -79,7 +91,8 @@ export function inflate(pic){
         let off=0;
         if(P){const [mid,half]=P[Math.round(Math.min(1,Math.max(0,(y-.5)/(H-2)))*(P.length-1))];off=mid*tall;
           if(z){const D=Math.max(.004,half*tall);d=D*Math.tanh(z*s/(D*.6));}}
-        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));pos.push((x-W/2)*s,(H/2-y)*s,side*d+off+(side>0?t*.08:0));uv.push(side>0?a:1-a,v);}}
+        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));if(ai&&z&&side>0)d=Math.max(d*.4,d+ai((x-.5)/k,(y-.5)/k)*tall*.14);
+        pos.push((x-W/2)*s,(H/2-y)*s,side*d+off+(side>0?t*.08:0));uv.push(side>0?a:1-a,v);}}
     return n*2;
   };
   const sculpt=human&&!P?sculptHuman(pic):null,detail=pic.back?relief(pic,2*pic.h/Math.max(pic.w,pic.h)):null;

@@ -8,6 +8,7 @@ import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 import {inflate,backTexture} from './inflate.js';
 import {setupAnim} from './anim.js';
 import {mannequin} from './mannequin.js';
+import {aiDepth,aiJoints} from './ai.js';
 import {setupProject} from './project.js';
 import {setupPaint} from './paint.js';
 import {setupSculpt} from './sculpt.js';
@@ -30,7 +31,7 @@ new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.se
   renderer.domElement.style.cssText='width:100%;height:100%';camera.aspect=w/h;camera.updateProjectionMatrix();}).observe(view);
 renderer.setAnimationLoop(()=>{rig?.update();renderer.render(scene,camera);});
 
-const clips=new Map();let picked=null,rig,sample=null;
+const clips=new Map();const photos=new WeakMap();let useAI=true,picked=null,rig,sample=null;
 const pick=o=>{picked=o;o?gizmo.attach(o):gizmo.detach();};
 const add=o=>{parts.add(o);pick(o);};
 const mat=(extra={})=>new THREE.MeshStandardMaterial({color:$('#color').value,...extra});
@@ -126,7 +127,10 @@ function spin({mask,w,h}){
 }
 for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);rig.clear();if(sample){parts.remove(sample);sample=null;pick(null);}
+  try{const pic=await readPicture(f);
+    if(useAI&&id==='#cut'){say('AI is studying the picture. The first time downloads the model, so please wait.');
+      try{pic.depth=await aiDepth(pic.c);}catch(err){console.error(err);say('AI depth unavailable; building without it.');}}
+    const m=make(pic);photos.set(m,pic.c);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);rig.clear();if(sample){parts.remove(sample);sample=null;pick(null);}
     if(pic.back||pic.side)clearCharacters();m.position.y=1;add(m);
     if(id==='#cut'&&pic.back){
       const tall=pic.h>pic.w*.9;
@@ -134,7 +138,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.side?'Front, back and side views joined. (version 18)':pic.back?'Two views joined into one model. (version 18)':'Made from your picture. (version 18)');}
+    say(pic.depth?'Built with AI depth. (version 19)':pic.side?'Front, back and side views joined. (version 19)':pic.back?'Two views joined into one model. (version 19)':'Made from your picture. (version 19)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -172,7 +176,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
   await new Promise(r=>setTimeout(r));if(await project.resume())return;
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 18. Your character is ready to rig.');
+  sample=m;photos.set(m,pic.c);m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 19. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}finally{project.ready();}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -266,3 +270,12 @@ $('#trash').onclick=()=>{
   if(rig.info().model===o)rig.clear();parts.remove(o);pick(null);say('Deleted. Tap ↶ to bring it back.');};
 document.querySelectorAll('[data-dummy]').forEach(b=>b.onclick=()=>{
   clearCharacters();const m=mannequin(b.dataset.dummy==='female');m.position.y=1;add(m);rig.start('human');rig.look(false);say('Practice body added with rig dots. Press Bind to try it.');});
+
+$('#aid').onclick=e=>{useAI=!useAI;e.target.classList.toggle('on',useAI);e.target.textContent='AI depth: '+(useAI?'on':'off');};
+$('#aij').onclick=async()=>{
+  const m=rig.info().model,pic=photos.get(m);
+  if(!m||rig.info().bound){say('Start a Human rig first, before Bind.');return;}
+  if(!pic){say('AI joints needs the picture: add it again with + Add picture.');return;}
+  say('AI is finding the joints. The first time takes longer.');
+  try{const r=await aiJoints(pic),n=rig.aiPlace(r.joints);say('AI placed '+n+' joints ('+r.hands+' of 2 hands). Check them and drag any that are off.');}
+  catch(e){console.error(e);say('AI joints failed: '+e.message+'.');}};

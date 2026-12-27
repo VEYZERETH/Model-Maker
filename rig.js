@@ -158,6 +158,12 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       [...dots.children].filter(d=>gone.has(d.userData.bone)).forEach(d=>dots.remove(d));sel=null;history=[];},
     rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},
     addPart,
+    // moves joints to where the AI saw them in the picture; depth stays as it was
+    aiPlace(found){
+      if(!model||bound){say('Start a Human rig first, before Bind.');return 0;}
+      history.push(snap());const list=snap(),P=box.getSize(new THREE.Vector3());let n=0;
+      bones.forEach((b,i)=>{const f=found[b.name];if(f){list[i].x=box.min.x+f[0]*P.x;list[i].y=box.max.y-f[1]*P.y;n++;}});
+      place(list);store();return n;},
     finger(key){const [side,name]=key.split(':');chosen=new RegExp('^'+side+(name==='All'?'(Thumb|Index|Middle|Ring|Little)':name));
       if(!bones.some(b=>chosen.test(b.name))){say('Start a Human rig first.');return;}
       PARTS.finger=name==='All'?new RegExp('^'+side+'(Hand|Thumb|Index|Middle|Ring|Little)'):chosen;part='finger';look();},
