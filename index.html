@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Model Maker</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#24303f">
+<style>
+html,body{margin:0;height:100%;background:#24303f;color:#eef2f6;font:14px system-ui,sans-serif}
+body{display:flex;flex-direction:column}#view{flex:1;min-height:0;touch-action:none}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+button,label{background:#35455a;color:inherit;border:0;border-radius:6px;padding:10px 12px;font:inherit}
+.on{background:#ffb43a;color:#24303f}input[type=file]{display:none}input[type=color]{width:44px;height:38px}
+#msg{padding:8px;padding-top:calc(8px + env(safe-area-inset-top))}
+</style></head><body>
+<div id="msg">Add a shape or a picture. Tap a part to select it.</div><div id="view"></div>
+<nav>
+<button data-add="box">Box</button><button data-add="ball">Ball</button><button data-add="tube">Tube</button><button data-add="cone">Cone</button><button data-add="ring">Ring</button>
+<label>Picture cutout<input id="cut" type="file" accept="image/*"></label>
+<label>Picture spin<input id="spin" type="file" accept="image/*"></label>
+</nav>
+<nav>
+<button data-mode="translate" class="on">Move</button><button data-mode="rotate">Turn</button><button data-mode="scale">Size</button>
+<input id="color" type="color" value="#6fc3b2" aria-label="Color">
+<button id="copy">Copy</button><button id="del">Delete</button>
+<label>Import GLB<input id="imp" type="file" accept=".glb"></label>
+<button id="glb">Save GLB</button><button id="stl">Save STL</button>
+</nav>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</body></html>
