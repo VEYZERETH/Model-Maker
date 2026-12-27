@@ -7,11 +7,12 @@ import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
 import {inflate,backTexture} from './inflate.js';
 import {setupAnim} from './anim.js';
+import {mannequin} from './mannequin.js';
 import {setupProject} from './project.js';
 import {setupPaint} from './paint.js';
 import {setupSculpt} from './sculpt.js';
 import {setupRig} from './rig.js';
-import {split,findViews,profile,panelTop,stripSheet} from './views.js';
+import {split,findViews,profile,panelTop,stripSheet,captionTop} from './views.js';
 import {strip} from './strip.js';
 
 const $=s=>document.querySelector(s), view=$('#view'), say=t=>$('#msg').textContent=t;
@@ -93,7 +94,7 @@ async function readPicture(file){
   let c=await toCanvas(file);
   const data=c.getContext('2d').getImageData(0,0,c.width,c.height);
   // a reference sheet has its own gentler background removal and ignores the close-up panels
-  const top=panelTop(data.data,c.width,c.height),upper=data.data.slice(0,c.width*top*4);stripSheet(upper,c.width,top);
+  const panels=panelTop(data.data,c.width,c.height),top=captionTop(data.data,c.width,panels),upper=data.data.slice(0,c.width*top*4);stripSheet(upper,c.width,top);
   let sheet=findViews(upper,c.width,top);
   if(sheet)c.height=top;
   else if(strip(data.data,c.width,c.height))c.getContext('2d').putImageData(data,0,0);
@@ -126,14 +127,14 @@ function spin({mask,w,h}){
 for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);rig.clear();if(sample){parts.remove(sample);sample=null;pick(null);}
-    m.position.y=1;add(m);
+    if(pic.back||pic.side)clearCharacters();m.position.y=1;add(m);
     if(id==='#cut'&&pic.back){
       const tall=pic.h>pic.w*.9;
       const top=(a,b)=>{for(let y=0;y<pic.h;y++)for(let x=Math.floor(pic.w*a);x<pic.w*b;x++)if(pic.mask(x,y))return y;return pic.h;};
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.side?'Front, back and side views joined. (version 17)':pic.back?'Two views joined into one model. (version 17)':'Made from your picture. (version 17)');}
+    say(pic.side?'Front, back and side views joined. (version 18)':pic.back?'Two views joined into one model. (version 18)':'Made from your picture. (version 18)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -171,7 +172,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
   await new Promise(r=>setTimeout(r));if(await project.resume())return;
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 17. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 18. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}finally{project.ready();}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -252,3 +253,16 @@ $('#pbase').onclick=()=>pivot(true);$('#pmid').onclick=()=>pivot(false);
 document.querySelectorAll('[data-finger]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('[data-finger]').forEach(x=>x.classList.toggle('on',x===b));rig.finger(b.dataset.finger);$('#curl').value=0;});
 $('#curl').oninput=e=>rig.curl(+e.target.value);
+
+// Removing and replacing models
+function clearCharacters(){rig.clear();pick(null);
+  for(const o of [...parts.children])if(o.userData.dummy||o.userData.rigged||Array.isArray(o.material))parts.remove(o);}
+$('#trash').onclick=()=>{
+  let o=picked;
+  if(o&&o.name.startsWith('Grip_')){o.removeFromParent();pick(null);return;}
+  while(o&&o.parent&&o.parent!==parts)o=o.parent;
+  o=o?.parent===parts?o:rig.info().model||parts.children.at(-1);
+  if(!o){say('There is nothing to delete.');return;}
+  if(rig.info().model===o)rig.clear();parts.remove(o);pick(null);say('Deleted. Tap ↶ to bring it back.');};
+document.querySelectorAll('[data-dummy]').forEach(b=>b.onclick=()=>{
+  clearCharacters();const m=mannequin(b.dataset.dummy==='female');m.position.y=1;add(m);rig.start('human');rig.look(false);say('Practice body added with rig dots. Press Bind to try it.');});

@@ -60,3 +60,9 @@ export function stripSheet(d,w,h){
   for(let x=0;x<w;x++){go(x);go((h-1)*w+x);}for(let y=0;y<h;y++){go(y*w);go(y*w+w-1);}
   while(stack.length){const p=stack.pop(),x=p%w;d[p*4+3]=0;if(x>0)go(p-1);if(x<w-1)go(p+1);if(p>=w)go(p-w);if(p<w*(h-1))go(p+w);}
 }
+
+// First row of the caption pills under a reference sheet, so they never become part of the model
+export function captionTop(d,w,h){
+  for(let y=h*.8|0;y<h;y++){let run=0;for(let x=0;x<w;x++){const i=(y*w+x)*4;run=Math.max(d[i],d[i+1],d[i+2])<28?run+1:0;if(run>w*.055)return y-2;}}
+  return h;
+}
