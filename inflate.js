@@ -36,11 +36,11 @@ function sculptHuman({c,w,h}){
   // Build: compare this body's waist and head widths with an average adult
   const half=fy=>{const y=Math.floor((1-fy)*(h-1)),on=x=>d[(y*w+x)*4+3]>127;let l=w>>1,r=l;
     if(!on(l))return 0;while(l>0&&on(l-1))l--;while(r<w-1&&on(r+1))r++;return (r-l)/2/h;};
-  const clamp=v=>Math.min(2,Math.max(.7,v)),build=clamp((half(.55)||.1)/.1),headSize=clamp((half(.91)||.065)/.065);
+  const clamp=v=>Math.min(2,Math.max(.7,v)),build=clamp((half(.55)||.1)/.1),headSize=Math.min(1,clamp((half(.91)||.065)/.065));
   const size=2*h/Math.max(w,h);
   return (px,py,raw,side)=>{
     const fy=1-py/h;let i=1;while(i<DEPTH.length-1&&DEPTH[i][0]<fy)i++;
-    const [a,p]=DEPTH[i-1],[b,q]=DEPTH[i],D=(p+(q-p)*Math.min(1,Math.max(0,(fy-a)/(b-a))))*size*(fy>.83?headSize:build);
+    const [a,p]=DEPTH[i-1],[b,q]=DEPTH[i],D=(p+(q-p)*Math.min(1,Math.max(0,(fy-a)/(b-a))))*size*.82*(fy>.83?headSize:build);
     let z=D*Math.tanh(raw/D);
     const mx=(px-w/2)/h,torso=bump(mx,0,.09,1);
     if(side>0){ // pecs with a centre line
@@ -76,7 +76,7 @@ export function inflate(pic){
       // Feet point forward
       const t=human?Math.min(1,Math.max(0,(.09-(H-1.5-y)/(H-2))/.06)):0;
       for(const side of [1,-1]){let d=sculpt&&z?sculpt((x-.5)/k,(y-.5)/k,z*s,side):z*s;
-        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));pos.push((x-W/2)*s,(H/2-y)*s,side*d+(side>0?t*.17:0));uv.push(side>0?a:1-a,v);}}
+        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));pos.push((x-W/2)*s,(H/2-y)*s,side*d+(side>0?t*.08:0));uv.push(side>0?a:1-a,v);}}
     return n*2;
   };
   const sculpt=human?sculptHuman(pic):null,detail=pic.back?relief(pic,2*pic.h/Math.max(pic.w,pic.h)):null;

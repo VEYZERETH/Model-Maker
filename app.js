@@ -6,6 +6,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
 import {inflate,backTexture} from './inflate.js';
+import {setupAnim} from './anim.js';
 import {setupProject} from './project.js';
 import {setupPaint} from './paint.js';
 import {setupSculpt} from './sculpt.js';
@@ -125,7 +126,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.back?'Two views joined into one model. (version 14)':'Made from your picture. (version 14)');}
+    say(pic.back?'Two views joined into one model. (version 15)':'Made from your picture. (version 15)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -163,7 +164,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
   await new Promise(r=>setTimeout(r));if(await project.resume())return;
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 14. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 15. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}finally{project.ready();}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -190,12 +191,7 @@ $('#info').onclick=()=>{
     'Bones: '+bones.size+' (finger bones: '+fingers+')','Vertices with bad weights: '+bad,'Animations: '+(clips.get(picked)?.length||0),'',[...bones].join(', ')].join('\n');
   $('#panel').hidden=false;};
 $('#panel').onclick=()=>$('#panel').hidden=true;
-// Preview animations that came inside an imported file
-let mixer=null,last=0;
-$('#play').onclick=()=>{if(mixer){mixer.stopAllAction();mixer=null;return;}
-  const list=clips.get(picked);if(!list?.length){say('This model has no animation. Import a GLB that has one.');return;}
-  mixer=new THREE.AnimationMixer(picked);mixer.clipAction(list[0]).play();say('Playing '+list[0].name+'. Tap Play again to stop.');};
-(function tick(t){mixer?.update(Math.min(.1,(t-last)/1000));last=t;requestAnimationFrame(tick);})(0);
+
 
 // Weight painting
 const paint=setupPaint({view,camera,orbit,gizmo,rig,say});
@@ -210,7 +206,18 @@ $('#wsize').oninput=e=>paint.radius(+e.target.value);$('#wmirror').onclick=e=>e.
 $('#bend').onclick=paint.bend;$('#wundo').onclick=paint.undo;
 
 // Projects, autosave, undo and redo
-const project=setupProject({parts,rig,clips,pick,say,busy:()=>paint.active||!!mixer,download:save});
+const project=setupProject({parts,rig,clips,pick,say,busy:()=>paint.active||anim.active,download:save});
 $('#pundo').onclick=project.undo;$('#predo').onclick=project.redo;
 $('#psave').onclick=project.save;$('#popen').onclick=project.open;$('#pback').onclick=project.backup;$('#pnew').onclick=project.fresh;
 $('#pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)project.load(f);};
+
+// Animation
+const anim=setupAnim({parts,clips,say,getPicked:()=>picked,list:$('#clips')});
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>anim.add(b.dataset.preset));
+$('#aplay').onclick=anim.playSelected;$('#astop').onclick=anim.stop;$('#adel').onclick=anim.remove;$('#clips').onchange=anim.playSelected;
+$('#afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const g=await new GLTFLoader().parseAsync(await f.arrayBuffer(),'');anim.bring(g.scene,g.animations);}
+  catch(err){console.error(err);say('Could not use that animation: '+err.message+'.');}};
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='ta')anim.refresh();else anim.stop();}));
+// never save or edit a half-played pose
+for(const id of ['#glb','#stl','#psave','#pback','#popen','#pnew','#pundo','#predo'])$(id).addEventListener('click',anim.stop,true);
