@@ -120,6 +120,10 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     reset(){if(bound)return;try{localStorage.removeItem(key());}catch{}if(model)start(type);},
     arms(){const c=bones.find(b=>b.name==='chest');if(!c||bound){say('Start a Human rig first.');return;}arms(c,.13,'2');},
     add(){if(!sel||bound){say('Tap a dot, then press + Joint.');return;}sel=joint('extra'+bones.length,sel,world(sel).add(new THREE.Vector3(.15,0,0)));part='all';},
+    remove(){if(bound||!sel||sel===bones[0]){say('Tap a dot (not the hips) before binding.');return;}
+      const gone=new Set();sel.traverse(b=>gone.add(b));sel.removeFromParent();bones=bones.filter(b=>!gone.has(b));
+      [...dots.children].filter(d=>gone.has(d.userData.bone)).forEach(d=>dots.remove(d));sel=null;history=[];},
+    rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},
     tap(e){const b=near(e);if(bound&&b){sel=b;gizmo.setMode('rotate');gizmo.attach(b);return true;}return !!model&&!bound;},
     update(){const on=new Set(shown());for(const d of dots.children){d.userData.bone.getWorldPosition(d.position);d.visible=on.has(d);
       d.material=d.userData.bone===sel?lit:plain;d.scale.setScalar(Math.min(1.5,camera.position.distanceTo(d.position)*.3));}}

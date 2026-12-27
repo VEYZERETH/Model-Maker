@@ -1,30 +1,37 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Model Maker</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#24303f">
+<meta name="theme-color" content="#171c25">
 <style>
-html,body{margin:0;height:100%;background:#24303f;color:#eef2f6;font:14px system-ui,sans-serif}
+:root{--bg:#0f1218;--panel:#171c25;--btn:#222a36;--line:#2d3644;--text:#e8edf5;--accent:#ff9f1c}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif}
 body{display:flex;flex-direction:column}#view{flex:1;min-height:0;touch-action:none}
-nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-button,label{background:#35455a;color:inherit;border:0;border-radius:6px;padding:10px 12px;font:inherit}
-.on{background:#ffb43a;color:#24303f}input[type=file]{display:none}input[type=color]{width:44px;height:38px}
-#msg{padding:8px;padding-top:calc(8px + env(safe-area-inset-top))}
-nav[hidden]{display:none}#tr{flex-direction:column}.row{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}select{font:inherit;padding:8px}button.sel{outline:2px solid #fff}#map [data-part]{fill:#5d7590}#map .sel{fill:#ffb43a}
-</style></head><body>
+header{display:flex;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 6px;font-weight:700;letter-spacing:.12em;background:var(--panel)}
+header b{color:var(--accent)}#msg{padding:0 14px 8px;background:var(--panel);color:#93a1b5;border-bottom:1px solid var(--line)}
+nav{display:flex;gap:6px;padding:6px 10px;background:var(--panel);overflow-x:auto;flex:none;align-items:center}
+nav:first-of-type{border-top:1px solid var(--line)}nav:last-of-type{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+button,label,select{flex:none;background:var(--btn);color:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 13px;font:inherit;font-weight:600}
+button:active,label:active{transform:scale(.96)}.on{background:var(--accent);border-color:var(--accent);color:#14100a}
+input[type=file]{display:none}input[type=color]{flex:none;width:40px;height:36px;background:none;border:0}input[type=range]{accent-color:var(--accent)}
+nav[hidden]{display:none}#tr{flex-direction:column;align-items:stretch}.row{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}#map{flex:none}
+button.sel{outline:2px solid var(--accent)}#map [data-part]{fill:#4a5a72}#map .sel{fill:var(--accent)}
+nav:first-of-type>*{padding:9px}
+</style></head><body><header><span>MODEL<b>FORGE</b></span><span>v9</span></header>
 <div id="msg">Version 7. Add a shape or a picture. Tap a part to select it.</div><div id="view"></div>
-<nav><label class="on">+ Add picture<input id="cut" type="file" accept="image/*"></label><button data-tab="tc">Create</button><button data-tab="te">Edit</button><button data-tab="tr" class="on">Rig</button></nav>
+<nav><label class="on">+ Add picture<input id="cut" type="file" accept="image/*"></label><button data-tab="tc">Create</button><button data-tab="te">Edit</button><button data-tab="ts">Sculpt</button><button data-tab="tr" class="on">Rig</button></nav>
 <nav id="tc" hidden><button data-add="box">Box</button><button data-add="ball">Ball</button><button data-add="tube">Tube</button><button data-add="cone">Cone</button><button data-add="ring">Ring</button>
 
 <label>Picture spin<input id="spin" type="file" accept="image/*"></label>
 </nav>
 <nav id="te" hidden><button data-mode="translate" class="on">Move</button><button data-mode="rotate">Turn</button><button data-mode="scale">Size</button>
 <input id="color" type="color" value="#6fc3b2" aria-label="Color">
-<button id="copy">Copy</button><button id="del">Delete</button>
+<button id="copy">Copy</button><button id="flip">Mirror copy</button><button id="wire">Wireframe</button><button id="del">Delete</button>
 <label>Import GLB<input id="imp" type="file" accept=".glb"></label>
 <button id="glb">Save GLB</button><button id="stl">Save STL</button>
 
 <label>Back picture<input id="back" type="file" accept="image/*"></label><span>Thickness <input id="thick" type="range" min="0.1" max="2" step="0.05" value="1"></span></nav>
-<nav id="tr"><div style="display:flex;gap:8px"><svg id="map" viewBox="0 0 100 130" width="92" height="120"><circle cx="50" cy="16" r="13" data-part="head"/><rect x="37" y="32" width="26" height="40" rx="6" data-part="body"/><path d="M37 36H16M63 36H84" stroke="#8aa" stroke-width="7" data-part="body"/><circle cx="9" cy="36" r="9" data-part="lhand"/><circle cx="91" cy="36" r="9" data-part="rhand"/><path d="M38 74h11v40H36zM51 74h11l2 40H51z" data-part="legs"/><path d="M30 117h19v11H30zM51 117h19v11H51z" data-part="feet"/></svg><div class="row"><button data-part="all">Whole body</button><button id="front">Front view</button><button id="side">Side view</button><button id="mirror" class="on">Mirror</button><button id="undo">Undo</button><button id="reset">Reset rig</button></div></div><div class="row"><select id="rig"><option value="">New rig…</option><option value="human">Human</option><option value="animal">Animal</option><option value="creature">Creature</option></select><button id="arms">+ Arms</button><button id="joint">+ Joint</button><button id="bind">Bind</button><button id="stop">Remove dots</button></div></nav>
+<nav id="ts" hidden><button data-brush="puff">Puff</button><button data-brush="dent">Dent</button><button data-brush="smooth">Smooth</button><span>Brush</span><input id="brush" type="range" min="0.05" max="0.6" step="0.01" value="0.18"><button id="sundo">Undo</button></nav>
+<nav id="tr"><div style="display:flex;gap:8px"><svg id="map" viewBox="0 0 100 130" width="92" height="120"><circle cx="50" cy="16" r="13" data-part="head"/><rect x="37" y="32" width="26" height="40" rx="6" data-part="body"/><path d="M37 36H16M63 36H84" stroke="#8aa" stroke-width="7" data-part="body"/><circle cx="9" cy="36" r="9" data-part="lhand"/><circle cx="91" cy="36" r="9" data-part="rhand"/><path d="M38 74h11v40H36zM51 74h11l2 40H51z" data-part="legs"/><path d="M30 117h19v11H30zM51 117h19v11H51z" data-part="feet"/></svg><div class="row"><button data-part="all">Whole body</button><button id="front">Front view</button><button id="side">Side view</button><button id="mirror" class="on">Mirror</button><button id="undo">Undo</button><button id="reset">Reset rig</button></div></div><div class="row"><select id="rig"><option value="">New rig…</option><option value="human">Human</option><option value="animal">Animal</option><option value="creature">Creature</option></select><button id="arms">+ Arms</button><button id="joint">+ Joint</button><button id="cutj">Delete joint</button><button id="bind">Bind</button><button id="rest">Reset pose</button><button id="stop">Remove dots</button></div></nav>
 <script>addEventListener('error',e=>{document.getElementById('msg').textContent='App error: '+(e.message||'a file failed to load')},true);</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="app.js"></script>

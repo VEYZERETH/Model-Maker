@@ -6,6 +6,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
 import {inflate,backTexture} from './inflate.js';
+import {setupSculpt} from './sculpt.js';
 import {setupRig} from './rig.js';
 import {split} from './views.js';
 import {strip} from './strip.js';
@@ -13,7 +14,7 @@ import {strip} from './strip.js';
 const $=s=>document.querySelector(s), view=$('#view'), say=t=>$('#msg').textContent=t;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2)); view.append(renderer.domElement);
-const scene=new THREE.Scene(); scene.background=new THREE.Color('#2d3b4e');
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#1b212c');
 const camera=new THREE.PerspectiveCamera(50,1,.1,200); camera.position.set(4,3,6);
 const sun=new THREE.DirectionalLight(0xffffff,2); sun.position.set(3,6,4);
 const parts=new THREE.Group();
@@ -42,7 +43,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||down[2]||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
   const r=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
-  if(rig.tap(e))return;
+  if(sculpt.active||rig.tap(e))return;
   let o=ray.intersectObjects(parts.children,true)[0]?.object;
   while(o&&o.parent!==parts)o=o.parent;
   pick(o||null);
@@ -117,7 +118,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
   try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);rig.clear();if(sample){parts.remove(sample);sample=null;pick(null);}
     m.position.y=1;add(m);
     if(id==='#cut'&&pic.back&&pic.h>pic.w*.9){rig.start('human');rig.look(false);}
-    say(pic.back?'Two views joined into one model. (version 8)':'Made from your picture. (version 8)');}
+    say(pic.back?'Two views joined into one model. (version 9)':'Made from your picture. (version 9)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -154,5 +155,16 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
 (async()=>{try{
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 8. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 9. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}})();
+
+const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
+document.querySelectorAll('[data-brush]').forEach(b=>b.onclick=()=>{
+  const m=b.classList.contains('on')?null:b.dataset.brush;sculpt.set(m);
+  document.querySelectorAll('[data-brush]').forEach(x=>x.classList.toggle('on',x.dataset.brush===m));
+  if(m){rig.clear();gizmo.detach();say('Drag on the selected model to sculpt. Drag empty space to turn.');}else pick(picked);});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='ts'){sculpt.set(null);document.querySelectorAll('[data-brush]').forEach(x=>x.classList.remove('on'));}}));
+$('#brush').oninput=e=>sculpt.radius(+e.target.value);$('#sundo').onclick=sculpt.undo;
+let wire=false;$('#wire').onclick=e=>{wire=!wire;e.target.classList.toggle('on',wire);parts.traverse(o=>[o.material].flat().forEach(m=>{if(m)m.wireframe=wire;}));};
+$('#flip').onclick=()=>{if(!picked||picked.isSkinnedMesh)return;const c=picked.clone();c.position.x=-picked.position.x||.8;c.scale.x*=-1;add(c);};
+$('#cutj').onclick=rig.remove;$('#rest').onclick=rig.rest;
