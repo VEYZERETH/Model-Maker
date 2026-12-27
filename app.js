@@ -6,6 +6,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
 import {inflate,backTexture} from './inflate.js';
+import {setupProject} from './project.js';
 import {setupPaint} from './paint.js';
 import {setupSculpt} from './sculpt.js';
 import {setupRig} from './rig.js';
@@ -124,7 +125,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.back?'Two views joined into one model. (version 13)':'Made from your picture. (version 13)');}
+    say(pic.back?'Two views joined into one model. (version 14)':'Made from your picture. (version 14)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -159,10 +160,11 @@ $('#front').onclick=()=>rig.look(false);$('#side').onclick=()=>rig.look(true);
 $('#mirror').onclick=e=>e.target.classList.toggle('on',rig.mirror());
 $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig.clear;
 (async()=>{try{
+  await new Promise(r=>setTimeout(r));if(await project.resume())return;
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 13. Your character is ready to rig.');
-}catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}})();
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 14. Your character is ready to rig.');
+}catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}finally{project.ready();}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
 document.querySelectorAll('[data-brush]').forEach(b=>b.onclick=()=>{
@@ -206,3 +208,9 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()
 for(const id of ['#glb','#stop','#del','#rig'])$(id).addEventListener(id==='#rig'?'change':'click',paintOff,true);
 $('#wsize').oninput=e=>paint.radius(+e.target.value);$('#wmirror').onclick=e=>e.target.classList.toggle('on',paint.mirror());
 $('#bend').onclick=paint.bend;$('#wundo').onclick=paint.undo;
+
+// Projects, autosave, undo and redo
+const project=setupProject({parts,rig,clips,pick,say,busy:()=>paint.active||!!mixer,download:save});
+$('#pundo').onclick=project.undo;$('#predo').onclick=project.redo;
+$('#psave').onclick=project.save;$('#popen').onclick=project.open;$('#pback').onclick=project.backup;$('#pnew').onclick=project.fresh;
+$('#pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)project.load(f);};

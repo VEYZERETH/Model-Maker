@@ -124,6 +124,13 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       [...dots.children].filter(d=>gone.has(d.userData.bone)).forEach(d=>dots.remove(d));sel=null;history=[];},
     rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},
     info:()=>({bones,sel,model,bound}),
+    state(){if(!model)return null;return {model,type,bound,joints:bound?null:bones.map(b=>[b.name,bones.indexOf(b.parent),world(b).toArray().map(n=>+n.toFixed(5))])};},
+    restore(st){clear();if(!st)return;model=st.model;type=st.type;bound=st.bound;model.updateWorldMatrix(true,true);
+      box=new THREE.Box3().setFromObject(model);size=box.getSize(new THREE.Vector3());mid=box.getCenter(new THREE.Vector3());
+      if(bound){let k=null;model.traverse(o=>{if(o.isSkinnedMesh)k??=o.skeleton;});if(!k){model=null;bound=false;return;}
+        bones=k.bones.slice();for(const b of bones){const d=new THREE.Mesh(geo,plain);d.userData.bone=b;d.renderOrder=9;dots.add(d);}}
+      else for(const [name,p,pos] of st.joints)joint(name,bones[p]||null,new THREE.Vector3(...pos));
+      helper=new THREE.SkeletonHelper(bones[0]);scene.add(helper);},
     dotAt(e){const b=near(e);if(b)sel=b;return b;},
     tap(e){const b=near(e);if(bound&&b){sel=b;gizmo.setMode('rotate');gizmo.attach(b);return true;}return !!model&&!bound;},
     update(){const on=new Set(shown());for(const d of dots.children){d.userData.bone.getWorldPosition(d.position);d.visible=on.has(d);
