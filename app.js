@@ -7,6 +7,7 @@ import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
 import {inflate,backTexture} from './inflate.js';
 import {setupRig} from './rig.js';
+import {split} from './views.js';
 import {strip} from './strip.js';
 
 const $=s=>document.querySelector(s), view=$('#view'), say=t=>$('#msg').textContent=t;
@@ -65,20 +66,35 @@ function crop(src){
   const c=document.createElement('canvas');c.width=x1-x0+1;c.height=y1-y0+1;
   c.getContext('2d').drawImage(src,-x0,-y0);return c;
 }
-async function toCanvas(blob){
-  const img=await createImageBitmap(blob),k=Math.min(1,512/Math.max(img.width,img.height));
+async function toCanvas(blob,max=1536){
+  const img=await createImageBitmap(blob),k=Math.min(1,max/Math.max(img.width,img.height));
   const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
+}
+// Stretch edge colours outwards so the sides have no black fringe
+function finish(src,w,h){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  for(const r of [8,4,2])for(const [x,y] of [[-r,0],[r,0],[0,-r],[0,r]])g.drawImage(src,x,y,w,h);
+  g.globalCompositeOperation='destination-over';const under=document.createElement('canvas');under.width=w;under.height=h;under.getContext('2d').drawImage(c,0,0);
+  g.clearRect(0,0,w,h);g.globalCompositeOperation='source-over';g.drawImage(under,0,0);g.drawImage(src,0,0,w,h);return c;
 }
 async function readPicture(file){
   let c=await toCanvas(file);
   const data=c.getContext('2d').getImageData(0,0,c.width,c.height);
   if(strip(data.data,c.width,c.height))c.getContext('2d').putImageData(data,0,0);
   else c=await toCanvas(await isolate(file));
-  c=crop(c);
-  const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  const now=c.getContext('2d').getImageData(0,0,c.width,c.height),two=split(now.data,c.width,c.height);
+  let backView=null;
+  if(two){
+    const [f,b]=two.map(px=>{const v=document.createElement('canvas');v.width=c.width;v.height=c.height;
+      v.getContext('2d').putImageData(new ImageData(px,c.width,c.height),0,0);return crop(v);});
+    c=f;backView=b;
+  }else c=crop(c);
+  const k=Math.min(1,1024/Math.max(c.width,c.height)),w=Math.round(c.width*k),h=Math.round(c.height*k);
+  const small=document.createElement('canvas');small.width=w;small.height=h;small.getContext('2d').drawImage(c,0,0,w,h);
+  const d=small.getContext('2d').getImageData(0,0,w,h).data;c=small;
   const mask=(x,y)=>x>=0&&y>=0&&x<c.width&&y<c.height&&d[(y*c.width+x)*4+3]>127;
-  return {c,mask,w:c.width,h:c.height};
+  return {c:finish(c,w,h),mask,w,h,back:backView&&finish(backView,w,h)};
 }
 function spin({mask,w,h}){
   const pts=[];
@@ -91,7 +107,7 @@ function spin({mask,w,h}){
 }
 for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const m=make(await readPicture(f));m.position.y=1;add(m);say('Made from your picture. (version 4)');}
+  try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);m.position.y=1;add(m);say(pic.back?'Two views joined into one model. (version 5)':'Made from your picture. (version 5)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };

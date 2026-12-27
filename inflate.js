@@ -2,10 +2,10 @@ import * as THREE from 'three';
 const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
 export const backTexture=tex;
 export function inflate(pic){
-  const k=Math.min(1,200/Math.max(pic.w,pic.h)),W=Math.round(pic.w*k)+2,H=Math.round(pic.h*k)+2,N=W*H;
+  const k=Math.min(1,280/Math.max(pic.w,pic.h)),W=Math.round(pic.w*k)+2,H=Math.round(pic.h*k)+2,N=W*H;
   const inside=new Uint8Array(N),u=new Float32Array(N);
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)inside[y*W+x]=pic.mask(Math.floor((x-.5)/k),Math.floor((y-.5)/k))?1:0;
-  for(let n=0;n<350;n++)for(let p=W;p<N-W;p++)if(inside[p])u[p]+=1.9*((u[p-1]+u[p+1]+u[p-W]+u[p+W]+2)/4-u[p]);
+  for(let n=0;n<450;n++)for(let p=W;p<N-W;p++)if(inside[p])u[p]+=1.9*((u[p-1]+u[p+1]+u[p-W]+u[p+W]+2)/4-u[p]);
   const cap=.5*Math.sqrt(u.reduce((a,b)=>Math.max(a,b),0))||1,full=p=>inside[p]&&inside[p+1]&&inside[p+W]&&inside[p+W+1];
   const pos=[],uv=[],front=[],back=[],s=2/Math.max(W,H);
   for(const side of [1,-1])for(let p=0;p<N;p++){
