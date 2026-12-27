@@ -1,23 +1,85 @@
 import * as THREE from 'three';
 const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
 export const backTexture=tex;
+// Half-depth of a person at each height (both as a share of total height)
+const DEPTH=[[0,.035],[.1,.027],[.3,.032],[.45,.048],[.5,.062],[.58,.047],[.66,.055],[.74,.066],[.8,.052],[.84,.04],[.9,.06],[.96,.056],[1,.03]];
+const bump=(dx,dy,rx,ry)=>Math.exp(-((dx/rx)**2)-((dy/ry)**2));
+// Skin colour is taken from the hands, so any skin tone (or monster skin) works
+function findFace(d,w,h){
+  const at=p=>[d[p*4]-d[p*4+1],d[p*4+1]-d[p*4+2],(d[p*4]+d[p*4+1]+d[p*4+2])/3],hands=[];
+  for(let y=0;y<h*.5;y++)for(let x=0;x<w;x++)if((x<w*.04||x>w*.96)&&d[(y*w+x)*4+3]>127)hands.push(at(y*w+x));
+  const ref=[0,1,2].map(k=>hands.map(v=>v[k]).sort((a,b)=>a-b)[hands.length>>1]);
+  const gloved=!hands.length||Math.abs(ref[0])+Math.abs(ref[1])<22; // grey or black: not skin
+  const skin=p=>{if(d[p*4+3]<128)return false;const [a,b,l]=at(p);
+    return gloved?a>12&&b>=0&&a+b>35&&l>50:Math.abs(a-ref[0])<22&&Math.abs(b-ref[1])<22&&Math.abs(l-ref[2])<65;};
+  const seen=new Uint8Array(w*h);let best=null;
+  for(let y=0;y<h*.3;y++)for(let x=Math.floor(w*.35);x<w*.65;x++){
+    const s=y*w+x;if(seen[s]||!skin(s))continue;
+    const stack=[s];seen[s]=1;let n=0,x0=x,x1=x,y0=y,y1=y;
+    while(stack.length){const p=stack.pop(),i=p%w,j=(p-i)/w;n++;x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,j);y1=Math.max(y1,j);
+      for(const q of [p-1,p+1,p-w,p+w])if(q>=0&&q<h*.34*w&&!seen[q]&&skin(q)){seen[q]=1;stack.push(q);}}
+    if(n>60&&(!best||n>best.n))best={n,x:(x0+x1)/2,rx:(x1-x0)/2,y:y0,ry:y1-y0};
+  }
+  return best;
+}
+// Scars, tattoos and other marks: darker spots sink a little, lighter ones rise
+function relief({c,w,h},size){
+  const d=c.getContext('2d').getImageData(0,0,w,h).data,R=Math.max(2,Math.round(h/250));
+  const lum=(x,y)=>{const i=(Math.min(h-1,Math.max(0,y|0))*w+Math.min(w-1,Math.max(0,x|0)))*4;return d[i+3]>127?(d[i]+d[i+1]+d[i+2])/3:null;};
+  return (x,y)=>{const m=lum(x,y);if(m===null)return 0;let sum=0,n=0;
+    for(const [a,b] of [[-R,0],[R,0],[0,-R],[0,R],[-R,-R],[R,R],[-R,R],[R,-R]]){const v=lum(x+a,y+b);if(v===null)return 0;sum+=v;n++;}
+    return Math.max(-1,Math.min(1,(m-sum/n)/60))*.004*size;};
+}
+function sculptHuman({c,w,h}){
+  const d=c.getContext('2d').getImageData(0,0,w,h).data;
+  const face=findFace(d,w,h);
+  // Build: compare this body's waist and head widths with an average adult
+  const half=fy=>{const y=Math.floor((1-fy)*(h-1)),on=x=>d[(y*w+x)*4+3]>127;let l=w>>1,r=l;
+    if(!on(l))return 0;while(l>0&&on(l-1))l--;while(r<w-1&&on(r+1))r++;return (r-l)/2/h;};
+  const clamp=v=>Math.min(2,Math.max(.7,v)),build=clamp((half(.55)||.1)/.1),headSize=clamp((half(.91)||.065)/.065);
+  const size=2*h/Math.max(w,h);
+  return (px,py,raw,side)=>{
+    const fy=1-py/h;let i=1;while(i<DEPTH.length-1&&DEPTH[i][0]<fy)i++;
+    const [a,p]=DEPTH[i-1],[b,q]=DEPTH[i],D=(p+(q-p)*Math.min(1,Math.max(0,(fy-a)/(b-a))))*size*(fy>.83?headSize:build);
+    let z=D*Math.tanh(raw/D);
+    const mx=(px-w/2)/h,torso=bump(mx,0,.09,1);
+    if(side>0){ // pecs with a centre line
+      z+=size*torso*bump(0,fy-.745,1,.035)*(.009*bump(Math.abs(mx)-.045,0,.035,1)-.006*bump(mx,0,.012,1));
+    }else{ // spine groove and seat
+      z+=size*(-.007*bump(mx,fy-.7,.012,.09)+.012*bump(Math.abs(mx)-.04,fy-.49,.035,.035));
+    }
+    if(face&&side>0){
+      const u=(px-face.x)/face.rx,v=(py-face.y)/face.ry,au=Math.abs(u),edge=Math.min(1,raw/.03);
+      if(v>-.2&&v<1.04&&au<1.2){
+        z+=edge*(.024*bump(u,v-.62,.16,.13)+.012*bump(u,v-.48,.09,.17) // nose
+          -.014*bump(au-.45,v-.43,.24,.1)+.011*bump(au-.4,v-.28,.4,.08) // eyes, brow
+          +.008*bump(au-.62,v-.58,.22,.16)+.01*bump(u,v-.79,.28,.06)+.018*bump(u,v-.95,.3,.09)); // cheeks, lips, chin
+        z*=1-.18*Math.min(1,Math.max(0,au+v*.7-1.15)*2); // tapered jaw
+      }else if(v>=1.04&&v<1.45&&au<1)z*=.66; // neck sits back, so the jaw stands out
+    }
+    return z;
+  };
+}
 export function inflate(pic){
-  const k=Math.min(1,340/Math.max(pic.w,pic.h)),W=Math.round(pic.w*k)+2,H=Math.round(pic.h*k)+2,N=W*H;
+  const k=Math.min(1,420/Math.max(pic.w,pic.h)),W=Math.round(pic.w*k)+2,H=Math.round(pic.h*k)+2,N=W*H;
   const inside=new Uint8Array(N),u=new Float32Array(N);
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)inside[y*W+x]=pic.mask(Math.floor((x-.5)/k),Math.floor((y-.5)/k))?1:0;
   for(let n=0;n<500;n++)for(let p=W;p<N-W;p++)if(inside[p])u[p]+=1.9*((u[p-1]+u[p+1]+u[p-W]+u[p+W]+2)/4-u[p]);
   // Characters (two views) keep their full roundness; single objects are flattened
-  const cap=(pic.back?1.1:.5)*Math.sqrt(u.reduce((a,b)=>Math.max(a,b),0))||1,s=2/Math.max(W,H);
-  const pos=[],uv=[],front=[],back=[],made=new Map(),rim=new Set(),human=pic.back&&pic.h>pic.w*.9;
+  const human=pic.back&&pic.h>pic.w*.9;
+  const cap=(human?1.1:pic.back?.65:.5)*Math.sqrt(u.reduce((a,b)=>Math.max(a,b),0))||1,s=2/Math.max(W,H);
+  const pos=[],uv=[],front=[],back=[],made=new Map(),rim=new Set();
   const vert=(key,x,y,z)=>{
     let n=made.get(key);
     if(n===undefined){n=made.size;made.set(key,n);const a=(x-.5)/(W-2),v=1-(y-.5)/(H-2);
       if(!z)rim.add(n*2);
       // Feet point forward
       const t=human?Math.min(1,Math.max(0,(.09-(H-1.5-y)/(H-2))/.06)):0;
-      for(const side of [1,-1]){pos.push((x-W/2)*s,(H/2-y)*s,side*z*s+(side>0?t*.17:0));uv.push(side>0?a:1-a,v);}}
+      for(const side of [1,-1]){let d=sculpt&&z?sculpt((x-.5)/k,(y-.5)/k,z*s,side):z*s;
+        if(detail&&z&&side>0)d=Math.max(0,d+detail((x-.5)/k,(y-.5)/k));pos.push((x-W/2)*s,(H/2-y)*s,side*d+(side>0?t*.17:0));uv.push(side>0?a:1-a,v);}}
     return n*2;
   };
+  const sculpt=human?sculptHuman(pic):null,detail=pic.back?relief(pic,2*pic.h/Math.max(pic.w,pic.h)):null;
   // Marching squares: smooth outline, and thin fingers stay in one piece
   for(let p=0;p<N-W-1;p++){
     const c=[p,p+1,p+W+1,p+W];if(!c.some(q=>inside[q]))continue;

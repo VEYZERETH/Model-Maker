@@ -117,8 +117,13 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
   const f=e.target.files[0];if(!f)return;
   try{const pic=await readPicture(f),m=make(pic);if(pic.back&&Array.isArray(m.material))m.material[1].map=backTexture(pic.back);rig.clear();if(sample){parts.remove(sample);sample=null;pick(null);}
     m.position.y=1;add(m);
-    if(id==='#cut'&&pic.back&&pic.h>pic.w*.9){rig.start('human');rig.look(false);}
-    say(pic.back?'Two views joined into one model. (version 9)':'Made from your picture. (version 9)');}
+    if(id==='#cut'&&pic.back){
+      const tall=pic.h>pic.w*.9;
+      const top=(a,b)=>{for(let y=0;y<pic.h;y++)for(let x=Math.floor(pic.w*a);x<pic.w*b;x++)if(pic.mask(x,y))return y;return pic.h;};
+      m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
+      rig.start(tall?'human':'animal');rig.look(false);
+    }
+    say(pic.back?'Two views joined into one model. (version 11)':'Made from your picture. (version 11)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -130,7 +135,7 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     g.scene.scale.multiplyScalar(s);g.scene.position.sub(mid).multiplyScalar(s);wrap.add(g.scene);wrap.position.y=1;add(wrap);}
   catch{say('That file could not be opened. Use a .glb file.');}
   e.target.value='';};
-function save(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
+function save(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.glb')?'model/gltf-binary':'model/stl'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 $('#glb').onclick=async()=>save(await new GLTFExporter().parseAsync(parts,{binary:true}),'model.glb');
 $('#stl').onclick=()=>{parts.updateMatrixWorld(true);save(new STLExporter().parse(parts,{binary:true}),'model.stl');};
 addEventListener('beforeunload',e=>{if(parts.children.length)e.preventDefault();});
@@ -155,7 +160,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
 (async()=>{try{
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 9. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 11. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});

@@ -36,10 +36,11 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       Object.entries(LEG).reduce((p,[k,pt])=>{const [x,y]=P(pt);return joint(n+k,p,at([s*x,y],k==='Toe'?.16:0));},hips);}
   }
   function animal(){
-    const hips=joint('hips',null,at([-.25,.6])),chest=chain(['spine','chest'],hips,[[0,.62],[.2,.62]]);
-    chain(['neck','head','headTop'],chest,[[.3,.72],[.38,.82],[.48,.8]]);chain(['tail'],hips,[[-.33,.65],[-.4,.6],[-.48,.52]]);
+    const face=model.userData.faceLeft?-1:1;
+    const F=([x,y])=>[x*face,y],hips=joint('hips',null,at(F([-.25,.6]))),chest=chain(['spine','chest'],hips,[[0,.62],[.2,.62]].map(F));
+    chain(['neck','head','headTop'],chest,[[.3,.72],[.38,.82],[.48,.8]].map(F));chain(['tail'],hips,[[-.33,.65],[-.4,.6],[-.48,.52]].map(F));
     for(const [n,p,x] of [['backNear',hips,-.27],['backFar',hips,-.18],['frontNear',chest,.2],['frontFar',chest,.28]])
-      chain([n+'Hip',n+'Knee',n+'Toe'],p,[[x,.45],[x,.25],[x+.02,.04]]);
+      chain([n+'Hip',n+'Knee',n+'Toe'],p,[[x,.45],[x,.25],[x+.02,.04]].map(F));
   }
   const snap=()=>bones.map(world);
   function place(list){bones.forEach((b,i)=>{b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(list[i].clone()));b.updateWorldMatrix(false,false);});}
