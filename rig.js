@@ -123,6 +123,8 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       const gone=new Set();sel.traverse(b=>gone.add(b));sel.removeFromParent();bones=bones.filter(b=>!gone.has(b));
       [...dots.children].filter(d=>gone.has(d.userData.bone)).forEach(d=>dots.remove(d));sel=null;history=[];},
     rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},
+    info:()=>({bones,sel,model,bound}),
+    dotAt(e){const b=near(e);if(b)sel=b;return b;},
     tap(e){const b=near(e);if(bound&&b){sel=b;gizmo.setMode('rotate');gizmo.attach(b);return true;}return !!model&&!bound;},
     update(){const on=new Set(shown());for(const d of dots.children){d.userData.bone.getWorldPosition(d.position);d.visible=on.has(d);
       d.material=d.userData.bone===sel?lit:plain;d.scale.setScalar(Math.min(1.5,camera.position.distanceTo(d.position)*.3));}}

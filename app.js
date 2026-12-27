@@ -6,6 +6,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 
 import {inflate,backTexture} from './inflate.js';
+import {setupPaint} from './paint.js';
 import {setupSculpt} from './sculpt.js';
 import {setupRig} from './rig.js';
 import {split} from './views.js';
@@ -43,7 +44,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||down[2]||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
   const r=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
-  if(sculpt.active||rig.tap(e))return;
+  if(paint.active||sculpt.active||rig.tap(e))return;
   let o=ray.intersectObjects(parts.children,true)[0]?.object;
   while(o&&o.parent!==parts)o=o.parent;
   pick(o||null);
@@ -123,7 +124,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.back?'Two views joined into one model. (version 12)':'Made from your picture. (version 12)');}
+    say(pic.back?'Two views joined into one model. (version 13)':'Made from your picture. (version 13)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -160,7 +161,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
 (async()=>{try{
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 12. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 13. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -193,3 +194,15 @@ $('#play').onclick=()=>{if(mixer){mixer.stopAllAction();mixer=null;return;}
   const list=clips.get(picked);if(!list?.length){say('This model has no animation. Import a GLB that has one.');return;}
   mixer=new THREE.AnimationMixer(picked);mixer.clipAction(list[0]).play();say('Playing '+list[0].name+'. Tap Play again to stop.');};
 (function tick(t){mixer?.update(Math.min(.1,(t-last)/1000));last=t;requestAnimationFrame(tick);})(0);
+
+// Weight painting
+const paint=setupPaint({view,camera,orbit,gizmo,rig,say});
+const paintOff=()=>{paint.set(null);document.querySelectorAll('[data-paint]').forEach(x=>x.classList.remove('on'));};
+document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{
+  if(b.classList.contains('on')){paintOff();return;}
+  if(paint.set(b.dataset.paint))document.querySelectorAll('[data-paint]').forEach(x=>x.classList.toggle('on',x===b));});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='tw')paintOff();}));
+// painted colours must never end up in an export or outlive the rig
+for(const id of ['#glb','#stop','#del','#rig'])$(id).addEventListener(id==='#rig'?'change':'click',paintOff,true);
+$('#wsize').oninput=e=>paint.radius(+e.target.value);$('#wmirror').onclick=e=>e.target.classList.toggle('on',paint.mirror());
+$('#bend').onclick=paint.bend;$('#wundo').onclick=paint.undo;
