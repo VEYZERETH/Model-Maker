@@ -26,7 +26,7 @@ new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.se
   renderer.domElement.style.cssText='width:100%;height:100%';camera.aspect=w/h;camera.updateProjectionMatrix();}).observe(view);
 renderer.setAnimationLoop(()=>{rig?.update();renderer.render(scene,camera);});
 
-let picked=null,rig,sample=null;
+const clips=new Map();let picked=null,rig,sample=null;
 const pick=o=>{picked=o;o?gizmo.attach(o):gizmo.detach();};
 const add=o=>{parts.add(o);pick(o);};
 const mat=(extra={})=>new THREE.MeshStandardMaterial({color:$('#color').value,...extra});
@@ -50,7 +50,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 
 $('#color').oninput=e=>picked?.traverse(o=>{if(o.material&&!Array.isArray(o.material)&&!o.material.map){o.material=o.material.clone();o.material.color.set(e.target.value);}});
-$('#copy').onclick=()=>{if(!picked||picked.isSkinnedMesh)return;const c=picked.clone();c.position.x+=.6;add(c);};
+$('#copy').onclick=()=>{if(!picked||picked.userData.rigged)return;const c=picked.clone();c.position.x+=.6;add(c);};
 $('#del').onclick=()=>{if(picked){if(rig.owns(picked))rig.clear();parts.remove(picked);pick(null);}};
 
 // Picture tools: find the subject, then build a mesh from its outline
@@ -123,7 +123,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.back?'Two views joined into one model. (version 11)':'Made from your picture. (version 11)');}
+    say(pic.back?'Two views joined into one model. (version 12)':'Made from your picture. (version 12)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -131,12 +131,12 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
 $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const g=await new GLTFLoader().parseAsync(await f.arrayBuffer(),'');
     const box=new THREE.Box3().setFromObject(g.scene),size=box.getSize(new THREE.Vector3()),mid=box.getCenter(new THREE.Vector3());
-    const s=2/Math.max(size.x,size.y,size.z),wrap=new THREE.Group();
+    const s=2/Math.max(size.x,size.y,size.z),wrap=new THREE.Group();clips.set(wrap,g.animations);
     g.scene.scale.multiplyScalar(s);g.scene.position.sub(mid).multiplyScalar(s);wrap.add(g.scene);wrap.position.y=1;add(wrap);}
   catch{say('That file could not be opened. Use a .glb file.');}
   e.target.value='';};
 function save(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.glb')?'model/gltf-binary':'model/stl'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
-$('#glb').onclick=async()=>save(await new GLTFExporter().parseAsync(parts,{binary:true}),'model.glb');
+$('#glb').onclick=async()=>save(await new GLTFExporter().parseAsync(parts,{binary:true,animations:parts.children.flatMap(o=>clips.get(o)||[])}),'model.glb');
 $('#stl').onclick=()=>{parts.updateMatrixWorld(true);save(new STLExporter().parse(parts,{binary:true}),'model.stl');};
 addEventListener('beforeunload',e=>{if(parts.children.length)e.preventDefault();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
@@ -144,7 +144,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 rig=setupRig({scene,parts,gizmo,say,pick,camera,orbit,view,getPicked:()=>picked});
 $('#rig').onchange=e=>{rig.start(e.target.value);e.target.value='';};
 $('#bind').onclick=rig.bind;$('#arms').onclick=rig.arms;$('#joint').onclick=rig.add;
-$('#thick').oninput=e=>{if(picked&&!picked.isSkinnedMesh)picked.scale.z=+e.target.value;};
+$('#thick').oninput=e=>{if(picked&&!picked.userData.rigged)picked.scale.z=+e.target.value;};
 $('#back').onchange=async e=>{const f=e.target.files[0],m=picked;e.target.value='';if(!f)return;
   if(!Array.isArray(m?.material)){say('Select a picture model first.');return;}
   try{m.material[1].map=backTexture((await readPicture(f)).c);say('Back picture added.');}catch{say('Could not read that back picture.');}};
@@ -160,7 +160,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
 (async()=>{try{
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 11. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 12. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -171,5 +171,25 @@ document.querySelectorAll('[data-brush]').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='ts'){sculpt.set(null);document.querySelectorAll('[data-brush]').forEach(x=>x.classList.remove('on'));}}));
 $('#brush').oninput=e=>sculpt.radius(+e.target.value);$('#sundo').onclick=sculpt.undo;
 let wire=false;$('#wire').onclick=e=>{wire=!wire;e.target.classList.toggle('on',wire);parts.traverse(o=>[o.material].flat().forEach(m=>{if(m)m.wireframe=wire;}));};
-$('#flip').onclick=()=>{if(!picked||picked.isSkinnedMesh)return;const c=picked.clone();c.position.x=-picked.position.x||.8;c.scale.x*=-1;add(c);};
+$('#flip').onclick=()=>{if(!picked||picked.userData.rigged)return;const c=picked.clone();c.position.x=-picked.position.x||.8;c.scale.x*=-1;add(c);};
 $('#cutj').onclick=rig.remove;$('#rest').onclick=rig.rest;
+
+// Asset inspector
+$('#info').onclick=()=>{
+  if(!picked){say('Tap a model first, then Inspect.');return;}
+  const lines=[],mats=new Set(),bones=new Set();let tris=0,verts=0,bad=0,noUv=0;
+  picked.traverse(o=>{if(o.isBone)bones.add(o.name);if(!o.isMesh)return;const g=o.geometry,A=g.attributes;
+    verts+=A.position.count;tris+=(g.index?g.index.count:A.position.count)/3;[o.material].flat().forEach(m=>mats.add(m));if(!A.uv)noUv++;
+    if(A.skinWeight)for(let i=0;i<A.skinWeight.count;i++){const w=A.skinWeight;if(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)>.01)bad++;}
+    lines.push('Mesh: '+(o.name||'unnamed')+(o.isSkinnedMesh?' (skinned)':''));});
+  const fingers=[...bones].filter(n=>/(Thumb|Index|Middle|Ring|Little)/i.test(n)).length;
+  $('#report').textContent=[...lines,'Vertices: '+verts,'Triangles: '+Math.round(tris),'Materials: '+mats.size,'Meshes without UVs: '+noUv,
+    'Bones: '+bones.size+' (finger bones: '+fingers+')','Vertices with bad weights: '+bad,'Animations: '+(clips.get(picked)?.length||0),'',[...bones].join(', ')].join('\n');
+  $('#panel').hidden=false;};
+$('#panel').onclick=()=>$('#panel').hidden=true;
+// Preview animations that came inside an imported file
+let mixer=null,last=0;
+$('#play').onclick=()=>{if(mixer){mixer.stopAllAction();mixer=null;return;}
+  const list=clips.get(picked);if(!list?.length){say('This model has no animation. Import a GLB that has one.');return;}
+  mixer=new THREE.AnimationMixer(picked);mixer.clipAction(list[0]).play();say('Playing '+list[0].name+'. Tap Play again to stop.');};
+(function tick(t){mixer?.update(Math.min(.1,(t-last)/1000));last=t;requestAnimationFrame(tick);})(0);

@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-// Fitted to sample.png: pixel positions on the front view
-const P=([x,y])=>[(x-411.5)/772,(919-y)/894];
-const MID={hips:[412,430],spine:[412,340],chest:[412,235],neck:[412,163],head:[412,108],headTop:[412,35]};
-const ARM={Shoulder:[488,213],Elbow:[598,222],Wrist:[714,219]};
-const FINGERS={Thumb:[[724,206],[736,195],[746,181]],Index:[[744,208],[765,204],[787,201]],Middle:[[747,218],[770,219],[793,221]],Ring:[[743,227],[763,232],[784,237]],Little:[[736,234],[752,240],[769,248]]};
-const LEG={Hip:[451,462],Knee:[490,640],Ankle:[522,826],Toe:[540,897]};
-const PARTS={all:/./,head:/neck|head/,body:/hips|spine|chest|neck|Shoulder|Elbow|Wrist/,lhand:/^left(Wrist|Thumb|Index|Middle|Ring|Little)/,
-  rhand:/^right(Wrist|Thumb|Index|Middle|Ring|Little)/,legs:/hips|Hip$|Knee|Ankle/,feet:/Ankle|Toe/};
+import {fitHuman} from './fit.js';
+const PARTS={all:/./,head:/Neck|Head/,body:/Hips|Spine|Chest|Neck|Shoulder|Arm|Hand$/,lhand:/^Left(Hand|Thumb|Index|Middle|Ring|Little)/,
+  rhand:/^Right(Hand|Thumb|Index|Middle|Ring|Little)/,legs:/Hips|Leg|Foot/,feet:/Foot|Toes/};
+const meshesOf=o=>{const l=[];o?.traverse(m=>{if(m.isMesh)l.push(m);});return l;};
+function pointsOf(o){o.updateWorldMatrix(true,true);const out=[],v=new THREE.Vector3();
+  for(const m of meshesOf(o)){const A=m.geometry.attributes.position;for(let i=0;i<A.count;i++){v.fromBufferAttribute(A,i).applyMatrix4(m.matrixWorld);out.push([v.x,v.y,v.z]);}}return out;}
 
 export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view}){
   let model=null,bones=[],helper=null,sel=null,bound=false,type='',part='all',mirror=true,history=[],box,size,mid,drag=null;
@@ -21,19 +19,13 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     const d=new THREE.Mesh(geo,plain);d.userData.bone=b;d.renderOrder=9;dots.add(d);bones.push(b);return b;
   }
   const chain=(names,parent,pts)=>pts.reduce((p,pt,i)=>joint(names[i]||names[0]+i,p,at(pt)),parent);
-  function arms(chest,drop=0,tag=''){
-    for(const s of [-1,1]){
-      const n=(s<0?'left':'right'),q=pt=>{const [x,y]=P(pt);return [s*x,y-drop];};
-      const wrist=chain(Object.keys(ARM).map(k=>n+k+tag),chest,Object.values(ARM).map(q));
-      for(const [f,pts] of Object.entries(FINGERS))chain([1,2,3].map(i=>n+f+i+tag),wrist,pts.map(q));
-    }
+  function arms(chest){ // second pair, copied lower down
+    const src=bones.filter(b=>/^(Left|Right)(Shoulder|UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little)\d?$/.test(b.name)),made=new Map();
+    for(const b of src)made.set(b,joint(b.name+'_2',made.get(b.parent)||chest,world(b).add(new THREE.Vector3(0,-.13*size.y,0))));
   }
   function human(){
-    const hips=joint('hips',null,at(P(MID.hips)));
-    const chest=chain(['spine','chest'],hips,[P(MID.spine),P(MID.chest)]);
-    chain(['neck','head','headTop'],chest,[MID.neck,MID.head,MID.headTop].map(P));arms(chest);
-    for(const s of [-1,1]){const n=s<0?'left':'right';
-      Object.entries(LEG).reduce((p,[k,pt])=>{const [x,y]=P(pt);return joint(n+k,p,at([s*x,y],k==='Toe'?.16:0));},hips);}
+    const by={};
+    for(const j of fitHuman(pointsOf(model)))by[j.name]=joint(j.name,by[j.parent]||null,new THREE.Vector3(...j.p));
   }
   function animal(){
     const face=model.userData.faceLeft?-1:1;
@@ -44,7 +36,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
   }
   const snap=()=>bones.map(world);
   function place(list){bones.forEach((b,i)=>{b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(list[i].clone()));b.updateWorldMatrix(false,false);});}
-  const key=()=>'rig3-'+type;
+  const key=()=>'rig4-'+type;
   function store(){try{localStorage.setItem(key(),JSON.stringify(snap().map(v=>[(v.x-mid.x)/size.x,(v.y-box.min.y)/size.y,v.z-mid.z])));}catch{}}
   function clear(){
     if(!bound&&bones[0])scene.remove(bones[0]);
@@ -52,9 +44,10 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
   }
   function start(kind){
     const m=model&&!bound?model:getPicked();
-    if(!m?.isMesh||m.isSkinnedMesh){say('Select an unrigged model first.');return;}
+    if(!m||!meshesOf(m).length){say('Tap a model to select it first.');return;}
+    if(meshesOf(m).some(o=>o.isSkinnedMesh)){say('This model already has a rig. Use Inspect to see it.');return;}
     clear();model=m;type=kind;m.updateWorldMatrix(true,false);
-    box=new THREE.Box3().setFromObject(m);size=box.getSize(new THREE.Vector3());mid=box.getCenter(new THREE.Vector3());mid.z=world(m).z;
+    box=new THREE.Box3().setFromObject(m);size=box.getSize(new THREE.Vector3());mid=box.getCenter(new THREE.Vector3());
     if(type==='human')human();else if(type==='animal')animal();else chain(['spine','chest'],joint('hips',null,at([0,.3])),[[0,.5],[0,.7]]);
     try{const s=JSON.parse(localStorage.getItem(key()));if(s?.length===bones.length)place(s.map(([x,y,z])=>at([x,y],z)));}catch{}
     helper=new THREE.SkeletonHelper(bones[0]);scene.add(helper);
@@ -91,27 +84,32 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
   }
   addEventListener('pointermove',e=>{if(!drag||!e.isPrimary||!aim(e))return;
     const pos=hit.clone().add(drag.off);move(drag.b,pos);
-    const other=drag.b.name.replace(/^(left|right)/,m=>m==='left'?'right':'left');
+    const other=drag.b.name.replace(/^(Left|Right)/,m=>m==='Left'?'Right':'Left');
     const twin=mirror&&type==='human'&&other!==drag.b.name&&bones.find(b=>b.name===other);
     if(twin){pos.x=2*mid.x-pos.x;move(twin,pos);}
   });
   for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>{if(drag){history.push(drag.before);drag=null;store();}orbit.enabled=true;});
   function bind(){
     if(!model||bound){say('Choose a rig first.');return;}
-    model.updateWorldMatrix(true,false);bones[0].updateWorldMatrix(true,true);
-    const g=model.geometry.clone().applyMatrix4(model.matrixWorld);
-    const segs=bones.flatMap((b,i)=>b.children.filter(c=>c.isBone).map(c=>({i,line:new THREE.Line3(world(b),world(c))})));
-    const A=g.attributes.position,v=new THREE.Vector3(),q=new THREE.Vector3(),ids=[],ws=[];
-    for(let n=0;n<A.count;n++){
-      v.fromBufferAttribute(A,n);let i=0,j=0,a=1e9,b=1e9;
-      for(const s of segs){const d=s.line.closestPointToPoint(v,true,q).distanceToSquared(v);
-        if(d<a){j=i;b=a;i=s.i;a=d;}else if(d<b){j=s.i;b=d;}}
-      const wa=1/(a*a+1e-12),wb=1/(b*b+1e-12);ids.push(i,j,0,0);ws.push(wa/(wa+wb),wb/(wa+wb),0,0);
-    }
-    g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(ws,4));
-    const skin=new THREE.SkinnedMesh(g,model.material);skin.frustumCulled=false;
-    parts.remove(model);parts.add(skin);skin.add(bones[0]);skin.updateMatrixWorld(true);skin.bind(new THREE.Skeleton(bones));
-    model=skin;bound=true;pick(skin);say('Rigged. Tap a dot and turn it to pose.');
+    model.updateWorldMatrix(true,true);bones[0].updateWorldMatrix(true,true);
+    // each bone's segment runs to its children; end bones reach a little further
+    const segs=bones.flatMap((b,i)=>{const a=world(b),kids=b.children.filter(c=>c.isBone);
+      const ends=kids.length?kids.map(world):[b.parent.isBone?a.clone().multiplyScalar(2).sub(world(b.parent)):a];
+      return ends.map(e=>({i,line:new THREE.Line3(a,e)}));});
+    const rigged=new THREE.Group();rigged.name='Armature';rigged.userData.rigged=true;rigged.add(bones[0]);
+    const skins=meshesOf(model).map(m=>{
+      const g=m.geometry.clone().applyMatrix4(m.matrixWorld),A=g.attributes.position,v=new THREE.Vector3(),q=new THREE.Vector3(),ids=[],ws=[];
+      for(let n=0;n<A.count;n++){
+        v.fromBufferAttribute(A,n);const best=new Map();
+        for(const s of segs){const d=s.line.closestPointToPoint(v,true,q).distanceToSquared(v);if(!(best.get(s.i)<=d))best.set(s.i,d);}
+        const top=[...best].sort((a,b)=>a[1]-b[1]).slice(0,4),w=top.map(([,d])=>1/(d*d*d+1e-18)),sum=w.reduce((a,b)=>a+b,0);
+        for(let k=0;k<4;k++){ids.push(top[k]?.[0]||0);ws.push(top[k]?w[k]/sum:0);}
+      }
+      g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(ws,4));
+      const skin=new THREE.SkinnedMesh(g,m.material);skin.name=m.name||'Body';skin.frustumCulled=false;rigged.add(skin);return skin;});
+    parts.remove(model);parts.add(rigged);rigged.updateMatrixWorld(true);
+    const skeleton=new THREE.Skeleton(bones);skins.forEach(k=>k.bind(skeleton));
+    model=rigged;bound=true;pick(rigged);say('Rigged. Tap a dot and turn it to test the movement.');
   }
   return {
     start,bind,clear,look,owns:o=>o===model,
@@ -119,7 +117,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     mirror(){mirror=!mirror;return mirror;},
     undo(){if(!bound&&history.length){place(history.pop());store();}},
     reset(){if(bound)return;try{localStorage.removeItem(key());}catch{}if(model)start(type);},
-    arms(){const c=bones.find(b=>b.name==='chest');if(!c||bound){say('Start a Human rig first.');return;}arms(c,.13,'2');},
+    arms(){const c=bones.find(b=>b.name==='UpperChest');if(!c||bound){say('Start a Human rig first.');return;}arms(c);},
     add(){if(!sel||bound){say('Tap a dot, then press + Joint.');return;}sel=joint('extra'+bones.length,sel,world(sel).add(new THREE.Vector3(.15,0,0)));part='all';},
     remove(){if(bound||!sel||sel===bones[0]){say('Tap a dot (not the hips) before binding.');return;}
       const gone=new Set();sel.traverse(b=>gone.add(b));sel.removeFromParent();bones=bones.filter(b=>!gone.has(b));
