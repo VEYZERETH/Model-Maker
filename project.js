@@ -21,6 +21,7 @@ export function setupProject({parts,rig,clips,pick,say,busy,download}){
   }
   function apply(s){
     rig.clear();pick(null);[...parts.children].forEach(o=>parts.remove(o));
+    const keep=new Set(s.nodes.map(n=>n.o));for(const n of s.nodes)[...n.o.children].forEach(c=>keep.has(c)||n.o.remove(c));
     for(const n of s.nodes){
       if(n.o.parent!==n.parent)n.parent.add(n.o);
       n.o.position.copy(n.p);n.o.quaternion.copy(n.q);n.o.scale.copy(n.s);

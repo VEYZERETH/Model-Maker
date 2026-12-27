@@ -126,7 +126,7 @@ for(const [id,make] of [['#cut',inflate],['#spin',spin]])$(id).onchange=async e=
       m.userData.faceLeft=!tall&&top(0,.3)<top(.7,1); // the head is usually the higher end
       rig.start(tall?'human':'animal');rig.look(false);
     }
-    say(pic.back?'Two views joined into one model. (version 15)':'Made from your picture. (version 15)');}
+    say(pic.back?'Two views joined into one model. (version 16)':'Made from your picture. (version 16)');}
   catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
@@ -164,7 +164,7 @@ $('#undo').onclick=rig.undo;$('#reset').onclick=rig.reset;$('#stop').onclick=rig
   await new Promise(r=>setTimeout(r));if(await project.resume())return;
   const pic=await readPicture(await (await fetch('sample.png')).blob()),m=inflate(pic);
   if(pic.back)m.material[1].map=backTexture(pic.back);
-  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 15. Your character is ready to rig.');
+  sample=m;m.position.y=1;add(m);rig.start('human');rig.look(false);say('Version 16. Your character is ready to rig.');
 }catch(e){console.error(e);say('Could not load the starting character: '+e.message+'. Check that sample.png is on GitHub.');}finally{project.ready();}})();
 
 const sculpt=setupSculpt({view,camera,orbit,say,getPicked:()=>picked});
@@ -221,3 +221,22 @@ $('#afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='ta')anim.refresh();else anim.stop();}));
 // never save or edit a half-played pose
 for(const id of ['#glb','#stl','#psave','#pback','#popen','#pnew','#pundo','#predo'])$(id).addEventListener('click',anim.stop,true);
+
+// Bone tree, body parts and prop tools
+$('#addpart').onchange=e=>{rig.addPart(e.target.value);e.target.value='';};
+$('#rename').onclick=rig.rename;$('#parent').onclick=rig.setParent;
+let treeItems=[];
+const fill=()=>{treeItems=rig.list();$('#tree').replaceChildren(new Option('Bone list…',''),...treeItems.map(([t],i)=>new Option(t,i)));};
+$('#tree').onpointerdown=fill;$('#tree').onfocus=fill;
+$('#tree').onchange=e=>{const b=treeItems[e.target.value]?.[1];if(b){rig.choose(b);say('Selected '+b.name+'.');}};
+let grips=0;
+$('#grip').onclick=()=>{
+  const bone=rig.info().sel,host=bone&&picked?.userData.rigged?bone:picked;
+  if(!host){say('Select a model or a bone first.');return;}
+  const g=new THREE.Object3D();g.name='Grip_'+(++grips);host.add(g);pick(g);say(g.name+' added. Drag the arrows to place it.');};
+const pivot=base=>{
+  if(!picked?.isMesh||picked.userData.rigged){say('Select an unrigged model first.');return;}
+  const geo=picked.geometry.clone();geo.computeBoundingBox();const c=geo.boundingBox.getCenter(new THREE.Vector3());
+  if(base)c.y=geo.boundingBox.min.y;geo.translate(-c.x,-c.y,-c.z);
+  const move=c.clone().multiply(picked.scale).applyQuaternion(picked.quaternion);picked.geometry=geo;picked.position.add(move);say('Pivot moved.');};
+$('#pbase').onclick=()=>pivot(true);$('#pmid').onclick=()=>pivot(false);

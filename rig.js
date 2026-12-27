@@ -35,6 +35,39 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       chain([n+'Hip',n+'Knee',n+'Toe'],p,[[x,.45],[x,.25],[x+.02,.04]].map(F));
   }
   const snap=()=>bones.map(world);
+  // More species; [x,y] are shares of the model's width and height
+  function bird(){
+    const hips=joint('hips',null,at([0,.4])),chest=chain(['spine','chest'],hips,[[0,.5],[0,.6]]);
+    chain(['neck','head'],chest,[[0,.75],[0,.9]]);chain(['tail1','tail2'],hips,[[0,.3],[0,.2]]);
+    for(const [n,s] of [['Left',1],['Right',-1]]){chain([1,2,3].map(i=>n+'Wing'+i),chest,[.12,.28,.46].map(x=>[s*x,.62]));chain([n+'Leg',n+'Foot'],hips,[[s*.08,.25],[s*.09,.04]]);}
+  }
+  function spider(){
+    const hips=joint('hips',null,at([0,.5]));chain(['chest','head'],hips,[[0,.65],[0,.8]]);
+    for(const [n,s] of [['Left',1],['Right',-1]])[.85,.65,.4,.2].forEach((y,i)=>chain([1,2,3].map(j=>n+'Leg'+(i+1)+'_'+j),hips,[[s*.15,y],[s*.32,y],[s*.46,y-.15]]));
+  }
+  function serpent(){const x=[...Array(10).keys()].map(i=>-.46+i*.1);chain(x.map((_,i)=>'body'+(i+1)).slice(1),joint('body1',null,at([x[0],.4])),x.slice(1).map(v=>[v,.4]));}
+  const KINDS={human,animal,bird,spider,serpent,creature:()=>chain(['spine','chest'],joint('hips',null,at([0,.3])),[[0,.5],[0,.7]])};
+  const relist=()=>{const l=[];bones[0].traverse(b=>{if(b.isBone)l.push(b);});bones=l;history=[];};
+  const clean=n=>{n=n.replace(/[^A-Za-z0-9_-]/g,'')||'bone';let out=n,i=2;while(bones.some(b=>b.name===out))out=n+'_'+i++;return out;};
+  // offsets per part, as shares of the model's size: sideways, up, back
+  const PART={tail:[[0,0,.12],[0,-.03,.24],[0,-.08,.36]],wing:[[.15,.08,.03],[.3,.1,.05],[.46,0,.05]],tentacle:[[.08,-.06,0],[.13,-.14,0],[.17,-.23,0],[.2,-.31,0],[.24,-.37,0]],
+    head:[[0,.07,0],[0,.15,0]],leg:[[.08,-.04,0],[.11,-.2,0],[.13,-.36,0]],arm:[[.1,0,0],[.2,-.03,0],[.3,-.05,0]]};
+  function addPart(kind){
+    if(!sel||bound){say('Tap the dot to grow it from, before Bind.');return;}
+    const from=world(sel),H=Math.max(size.x,size.y),paired=['wing','leg','arm','tentacle'].includes(kind);
+    const sides=paired&&mirror&&Math.abs(from.x-mid.x)<.08*size.x?[1,-1]:[from.x<mid.x?-1:1],Title=kind[0].toUpperCase()+kind.slice(1);
+    for(const s of sides){let p=sel;const name=(paired?(s>0?'Left':'Right'):'')+Title;
+      PART[kind].forEach(([x,y,z],i)=>{const off=new THREE.Vector3(s*x*H,y*H,-z*H);
+        if(kind==='tail'&&type==='animal')off.set(-z*H*(model.userData.faceLeft?-1:1),y*H,0);
+        p=joint(clean(name+(i+1)),p,from.clone().add(off));});}
+    part='all';say(Title+' added. Drag its dots into place.');
+  }
+  let pending=null;
+  function reparent(child,parent){
+    let inside=false;child.traverse(o=>{if(o===parent)inside=true;});
+    if(inside||child===bones[0]){say('That bone cannot go there.');return;}
+    parent.attach(child);relist();say(child.name+' now follows '+parent.name+'.');
+  }
   function place(list){bones.forEach((b,i)=>{b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(list[i].clone()));b.updateWorldMatrix(false,false);});}
   const key=()=>'rig4-'+type;
   function store(){try{localStorage.setItem(key(),JSON.stringify(snap().map(v=>[(v.x-mid.x)/size.x,(v.y-box.min.y)/size.y,v.z-mid.z])));}catch{}}
@@ -48,7 +81,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     if(meshesOf(m).some(o=>o.isSkinnedMesh)){say('This model already has a rig. Use Inspect to see it.');return;}
     clear();model=m;type=kind;m.updateWorldMatrix(true,false);
     box=new THREE.Box3().setFromObject(m);size=box.getSize(new THREE.Vector3());mid=box.getCenter(new THREE.Vector3());
-    if(type==='human')human();else if(type==='animal')animal();else chain(['spine','chest'],joint('hips',null,at([0,.3])),[[0,.5],[0,.7]]);
+    KINDS[type]();
     try{const s=JSON.parse(localStorage.getItem(key()));if(s?.length===bones.length)place(s.map(([x,y,z])=>at([x,y],z)));}catch{}
     helper=new THREE.SkeletonHelper(bones[0]);scene.add(helper);
     say('Rig ready. Tap a body part, drag dots into place, then Bind.');
@@ -72,7 +105,8 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
   const ray=new THREE.Raycaster(),plane=new THREE.Plane(),hit=new THREE.Vector3();
   const aim=e=>{const r=view.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);return ray.ray.intersectPlane(plane,hit);};
   view.addEventListener('pointerdown',e=>{if(!model||bound||!e.isPrimary)return;
-    const b=near(e);if(!b)return;sel=b;orbit.enabled=false;
+    const b=near(e);if(!b)return;
+    if(pending){reparent(pending,b);pending=null;sel=b;return;}sel=b;orbit.enabled=false;
     const d=camera.getWorldDirection(new THREE.Vector3()),n=Math.abs(d.z)>=Math.abs(d.x)?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);
     plane.setFromNormalAndCoplanarPoint(n,world(b));
     if(aim(e))drag={b,off:world(b).sub(hit),before:snap()};},true);
@@ -85,7 +119,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
   addEventListener('pointermove',e=>{if(!drag||!e.isPrimary||!aim(e))return;
     const pos=hit.clone().add(drag.off);move(drag.b,pos);
     const other=drag.b.name.replace(/^(Left|Right)/,m=>m==='Left'?'Right':'Left');
-    const twin=mirror&&type==='human'&&other!==drag.b.name&&bones.find(b=>b.name===other);
+    const twin=mirror&&type!=='animal'&&other!==drag.b.name&&bones.find(b=>b.name===other);
     if(twin){pos.x=2*mid.x-pos.x;move(twin,pos);}
   });
   for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>{if(drag){history.push(drag.before);drag=null;store();}orbit.enabled=true;});
@@ -123,6 +157,11 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
       const gone=new Set();sel.traverse(b=>gone.add(b));sel.removeFromParent();bones=bones.filter(b=>!gone.has(b));
       [...dots.children].filter(d=>gone.has(d.userData.bone)).forEach(d=>dots.remove(d));sel=null;history=[];},
     rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},
+    addPart,
+    setParent(){if(!sel||bound){say('Tap the bone to move first, before Bind.');return;}pending=sel;say('Now tap the new parent for '+sel.name+'.');},
+    rename(){if(!sel||bound){say('Tap a dot first, before Bind.');return;}const n=prompt('Bone name',sel.name);if(n&&n!==sel.name){sel.name=clean(n);say('Renamed to '+sel.name+'.');}},
+    list(){const depth=b=>b.parent?.isBone?depth(b.parent)+1:0,all=[];bones[0]?.traverse(b=>{if(b.isBone)all.push(['· '.repeat(depth(b))+b.name,b]);});return all;},
+    choose(b){sel=b;part='all';if(bound){gizmo.setMode('rotate');gizmo.attach(b);}},
     info:()=>({bones,sel,model,bound}),
     state(){if(!model)return null;return {model,type,bound,joints:bound?null:bones.map(b=>[b.name,bones.indexOf(b.parent),world(b).toArray().map(n=>+n.toFixed(5))])};},
     restore(st){clear();if(!st)return;model=st.model;type=st.type;bound=st.bound;model.updateWorldMatrix(true,true);
