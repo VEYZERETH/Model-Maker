@@ -47,14 +47,26 @@ $('#copy').onclick=()=>{if(!picked)return;const c=picked.clone();c.position.x+=.
 $('#del').onclick=()=>{if(picked){parts.remove(picked);pick(null);}};
 
 // Picture tools: find the subject, then build a mesh from its outline
+async function isolate(file){
+  say('Removing the background. The first time downloads the AI model, so it can take a while.');
+  const {removeBackground}=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  return removeBackground(file);
+}
+function crop(src){
+  const {width:w,height:h}=src,d=src.getContext('2d').getImageData(0,0,w,h).data;
+  let x0=w,y0=h,x1=-1,y1=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>127){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+  if(x1<0)throw new Error('empty');
+  const c=document.createElement('canvas');c.width=x1-x0+1;c.height=y1-y0+1;
+  c.getContext('2d').drawImage(src,-x0,-y0);return c;
+}
 async function readPicture(file){
-  const img=await createImageBitmap(file),k=Math.min(1,256/Math.max(img.width,img.height));
-  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-  const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);
+  const img=await createImageBitmap(await isolate(file)),k=Math.min(1,512/Math.max(img.width,img.height));
+  let c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);c=crop(c);
+  const g=c.getContext('2d');
   const d=g.getImageData(0,0,c.width,c.height).data;
-  const clear=d.some((v,i)=>i%4===3&&v<128);
-  const mask=(x,y)=>{if(x<0||y<0||x>=c.width||y>=c.height)return false;const i=(y*c.width+x)*4;
-    return clear?d[i+3]>127:Math.hypot(d[i]-d[0],d[i+1]-d[1],d[i+2]-d[2])>45;};
+  const mask=(x,y)=>x>=0&&y>=0&&x<c.width&&y<c.height&&d[(y*c.width+x)*4+3]>127;
   return {c,mask,w:c.width,h:c.height};
 }
 function outline({mask,w,h}){
@@ -90,7 +102,7 @@ function spin({mask,w,h}){
 for(const [id,make] of [['#cut',cutout],['#spin',spin]])$(id).onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const m=make(await readPicture(f));m.position.y=1;add(m);say('Made from your picture.');}
-  catch{say('No clear subject found. Use a picture with a plain or transparent background.');}
+  catch(err){console.error(err);say('Could not cut out the subject: '+(err?.message||'no clear outline')+'. Check your connection or try a clearer picture.');}
   e.target.value='';
 };
 

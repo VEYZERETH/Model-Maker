@@ -19,3 +19,5 @@ Generate a GLB with one of these, then use Import GLB:
 - Hunyuan3D-2 (Tencent license, region limits): https://github.com/Tencent-Hunyuan/Hunyuan3D-2
 
 Built with three.js (MIT): https://threejs.org
+
+Background removal: @imgly/background-removal (AGPL). Keep this repo public and open source, or get a commercial license from IMG.LY.
