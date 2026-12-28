@@ -30,18 +30,31 @@ export function retarget(source,clip,target){
   return new THREE.AnimationClip(clip.name||'Imported',clip.duration,tracks);
 }
 
-// Built-in loops for the named humanoid skeleton: [sideways(z), forward(x)] angles per bone
+// Built-in loops for the named humanoid skeleton:
+// [front-plane roll around Z, forward/back tilt around X, fore-aft arm swing around Y]
 export function preset(kind){
   const N=24,dur=kind==='Walk'?1.1:kind==='Wave'?1.6:3,times=[...Array(N+1).keys()].map(i=>dur*i/N),sin=Math.sin;
   const pose=a=>{const r={LeftUpperArm:[-1.3,0],RightUpperArm:[1.3,0],Spine:[0,0],Head:[0,0]};
     if(kind==='Walk')for(const [n,s] of [['Left',1],['Right',-1]]){
-      r[n+'UpperLeg']=[0,-.5*s*sin(a)];r[n+'LowerLeg']=[0,.8*Math.max(0,s*Math.cos(a))];r[n+'UpperArm']=[-1.35*s,.4*s*sin(a)];r.Spine=[0,.06];}
+      // Shoulder is the actual arm pivot. Rotate it around Y for fore/aft swing;
+      // the opposite arm direction makes the two arms swing in opposition.
+      // A small Z adduction brings the A-pose arms closer to a natural walking pose.
+      r[n+'Shoulder']=[-.38*s,0,.34*sin(a)];
+      r[n+'UpperArm']=[0,0,0];
+      r[n+'LowerArm']=[0,0,0];
+      r[n+'UpperLeg']=[0,-.5*s*sin(a)];r[n+'LowerLeg']=[0,.8*Math.max(0,s*Math.cos(a))];
+      r.Spine=[0,.06];}
     if(kind==='Idle'){r.Spine=[0,.025*sin(a)];r.Head=[0,-.02*sin(a)];r.LeftUpperArm=[-1.3+.03*sin(a),0];r.RightUpperArm=[1.3-.03*sin(a),0];}
     if(kind==='Wave'){r.RightUpperArm=[-.35,0];r.RightLowerArm=[-1.3-.4*sin(2*a),0];}
     return r;};
-  const keys=times.map((t,i)=>pose(i/N*Math.PI*2)),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1);
+  const keys=times.map((t,i)=>pose(i/N*Math.PI*2)),X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
   return new THREE.AnimationClip(kind,dur,Object.keys(keys[0]).map(name=>new THREE.QuaternionKeyframeTrack(name+'.quaternion',times,
-    keys.flatMap(k=>new THREE.Quaternion().setFromAxisAngle(X,k[name][1]).multiply(new THREE.Quaternion().setFromAxisAngle(Z,k[name][0])).toArray()))));
+    keys.flatMap(k=>{
+      const v=k[name];
+      return new THREE.Quaternion().setFromAxisAngle(X,v[1]||0)
+        .multiply(new THREE.Quaternion().setFromAxisAngle(Z,v[0]||0))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(Y,v[2]||0)).toArray();
+    }))));
 }
 
 export function setupAnim({parts,clips,getPicked,say,list}){
