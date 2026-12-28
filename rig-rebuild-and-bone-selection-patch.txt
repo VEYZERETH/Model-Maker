@@ -1,0 +1,87 @@
+MODEL MAKER v24 — RIG REBUILD + EASIER INTERNAL BONE SELECTION
+
+The current rig.js already has:
+- Internal armature group
+- Move / Rotate / Scale entire armature
+- Fit armature
+- X-ray bone visibility
+- Bone-list selection
+- Hand landmarking and automatic finger chains
+
+The missing feature is that start() rejects an already-bound SkinnedMesh. Apply this safe re-mesh patch to make an existing character editable again.
+
+1) In rig.js, find the end of function start(kind,targetOverride=null). It ends with:
+say('Armature created inside the character. Fit and adjust it, then mark the hands before Bind.');}
+
+Immediately AFTER that line, insert this function:
+
+function rebuildRigFromMesh(){
+  let target=model;
+  if(!target){const picked=getPicked();if(picked&&meshesOf(picked).length)target=picked;}
+  if(!target){say('Select a character first.');return;}
+  const skinned=meshesOf(target).filter(m=>m.isSkinnedMesh);
+  if(!skinned.length){
+    start(type||'human',target);pick(target);
+    say('Fresh editable skeleton created on the existing mesh. Inspect it before Bind.');
+    return;
+  }
+  if(!confirm('Rebuild this skeleton? The character mesh and materials will be kept, but the current bones and skin weights will be replaced. Save a project backup first.'))return;
+  target.updateWorldMatrix(true,true);
+  const editable=new THREE.Group();editable.name='EditableCharacterMesh';
+  editable.position.copy(target.position);editable.quaternion.copy(target.quaternion);editable.scale.copy(target.scale);
+  let converted=0;
+  for(const old of skinned){
+    const geometry=old.geometry.clone(),position=geometry.attributes.position,vertex=new THREE.Vector3();
+    if(old.skeleton)old.skeleton.update();
+    if(typeof old.getVertexPosition==='function'){
+      for(let i=0;i<position.count;i++){
+        old.getVertexPosition(i,vertex);
+        position.setXYZ(i,vertex.x,vertex.y,vertex.z);
+      }
+      position.needsUpdate=true;
+    }
+    geometry.deleteAttribute('skinIndex');
+    geometry.deleteAttribute('skinWeight');
+    const mesh=new THREE.Mesh(geometry,old.material);
+    mesh.name=old.name||'Body';mesh.frustumCulled=false;
+    mesh.position.copy(old.position);mesh.quaternion.copy(old.quaternion);mesh.scale.copy(old.scale);
+    editable.add(mesh);converted++;
+  }
+  if(!converted){say('No skinned mesh could be converted.');return;}
+  const kind=type||'human';
+  parts.remove(target);
+  clear();
+  parts.add(editable);parts.updateMatrixWorld(true);
+  start(kind,editable);pick(editable);
+  say('Character mesh preserved. New editable skeleton created; inspect all joints before binding.');
+}
+
+2) In buildStudioUI(), find the Hand isolation & landmark rigging section in panel.innerHTML. Immediately BEFORE its opening <details> tag, insert:
+
+      <details>
+        <summary>Rebuild / edit an already-bound character</summary>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="rigRebuildMesh" class="on">Rebuild skeleton from mesh</button>
+        </div>
+        <p class="small-note">Keeps the visible mesh and materials, removes the old skeleton and weights, and creates a new editable skeleton. Save a project backup first.</p>
+      </details>
+
+3) In buildStudioUI(), find the line that wires rigFrame, rigFit, rigResetArm and rigDoneArm. At the end of that line add:
+
+panel.querySelector('#rigRebuildMesh').onclick=rebuildRigFromMesh;
+
+4) In the returned API object near the bottom, change:
+start,bind,clear,look,owns:o=>o===model,frame:frameModel,frameModel,
+
+to:
+start,bind,clear,look,rebuild:rebuildRigFromMesh,owns:o=>o===model,frame:frameModel,frameModel,
+
+5) Make the visible octahedral bones easier to tap. In update(), find:
+Math.min(length*.22,safeSize()*.04)
+and change it to:
+Math.min(length*.28,safeSize()*.065)
+
+This makes the displayed bone bodies thicker without changing the actual skeleton positions or deformation weights.
+
+WARNING
+Rebuilding intentionally replaces the existing skeleton and skin weights. Save a project backup first. The visible mesh/materials are retained. Inspect the new skeleton in X-ray mode before pressing Bind.

@@ -1,35 +1,54 @@
-MODEL MAKER v24 — ARM ANIMATION REPAIR + PHASE 2 FOUNDATION
+MODEL MAKER v24 — STAGE 3 STARTER PACKAGE
 
-FILES
-1. anim.js — replace the full existing file.
-2. anatomy.js — replace the full existing file.
-3. rig-recovery-patch.txt — exact additions to rig.js so a bound character can be rebuilt safely.
+PACKAGE FILES
+- anim.js — complete replacement.
+- rig-rebuild-and-bone-selection-patch.txt — exact additions to existing rig.js.
+- README.txt — installation and testing.
 
-ANIMATION FIX
-The previous Idle preset forcibly rotated both upper arms by about 1.3 radians (~75 degrees), pulling the hands down and inward. Walk repeated that large arm rotation while adding swing.
-The new presets:
-- Keep Idle at the character's real rest pose.
-- Pivot walking arm swing at the shoulder joints.
-- Remove the large inward arm rotation.
-- Preserve leg movement and the existing animation import/retarget code.
+WHAT STAGE 3 ADDS NOW
+1. Shoulder-led Walk motion with a stronger forward/back swing.
+2. Idle no longer forces both arms down/inward.
+3. A mobile keyframe timeline injected into the existing Animate drawer.
+4. New animation, clip name, duration, frame scrubber, frame counter, keyframe capture, build/update clip, playback and JSON export.
+5. Created clips are added to the character's animation list and project animation data.
+6. Existing GLB animation import/retarget remains.
 
-PHASE 2 FOUNDATION
-The anatomy scanner now profiles 18 vertical mesh bands and estimates upper/lower lateral appendage candidates. It retains the current humanoid, quadruped, bird, spider, serpent and custom-creature template selection.
-This is geometry-based assistance, not semantic AI: it cannot reliably understand every detached wing, overlapping limb, clothing piece or unusual anatomy. Inspect the suggested bones before binding.
+HOW TO USE THE TIMELINE
+1. Bind a character and open Animate.
+2. Open "Stage 3 · Animation timeline & keyframes".
+3. Enter a clip name and duration; tap New animation.
+4. At frame 0, position bones using the existing bone gizmo, then tap Capture keyframe.
+5. Move the timeline to another frame (for example frame 15), pose the character differently, and capture another keyframe.
+6. Repeat for more poses. Tap Build / update clip, then Play timeline.
+7. The clip is added to the animation list. Use Export JSON to save the selected animation separately.
 
-INSTALL (PHONE / GITHUB)
-1. Open VEYZERETH/Model-Maker on GitHub.
-2. Replace anim.js with the included anim.js and commit.
-3. Replace anatomy.js with the included anatomy.js and commit.
-4. Apply rig-recovery-patch.txt to rig.js using the exact insertion points in that file and commit.
-5. Reload the app.
+IMPORTANT
+- The timeline records the current positions and rotations of all bones, not just the selected bone.
+- Capture at least two different frames.
+- Stop playback before manually posing the skeleton.
+- A new timeline uses the character's current pose as its base/rest pose.
+
+RIG REBUILD
+The live rig.js does not yet contain a rebuild control. Apply the included patch. This adds a button that converts the existing bound character back to an editable mesh and creates a fresh unbound rig.
+Save a project backup before using it: old bones and weights are replaced, although the visible mesh and materials are retained.
+
+INSTALL ON GITHUB
+1. Open VEYZERETH/Model-Maker.
+2. Replace the complete anim.js file with the one in this package. Commit.
+3. Open rig.js and apply the exact changes in rig-rebuild-and-bone-selection-patch.txt. Commit.
+4. Reload the app. If your phone shows the old app, close its tab and reopen the GitHub Pages/app URL.
 
 TEST ORDER
-A. Reopen the character.
-B. Open Animate and tap the top Walk preset button to generate a fresh Walk clip. Do not only replay an older saved Walk clip.
-C. Tap Idle. Hands should return to the character's original rest/A-pose instead of being forced together.
-D. If the character already has a damaged bound skeleton, save a project backup first, then use Rig → Rig recovery & rebuild → Rebuild rig from mesh.
-E. Inspect the new arm and leg chains before pressing Bind once.
+A. Tap Idle: the arms should remain in the character's actual rest pose.
+B. Tap the Walk preset button to generate a fresh Walk clip. Watch for shoulder-led forward/back swing.
+C. Create a short two-keyframe animation using the timeline.
+D. Export the project backup before using Rebuild skeleton from mesh.
+E. Rebuild, inspect the new rig in X-ray mode, and bind only after checking the joints.
 
-VALIDATION STATUS
-The animation and anatomy files are checked for syntax and packaging. This package has not been tested in your live browser or against the character's actual GLB. The re-rig button is supplied as an exact manual patch, not already present in rig.js.
+PHASE 3 STATUS
+This is the first working Stage 3 block: shoulder-led starter motion plus a recordable keyframe timeline.
+Not yet included: two-bone IK and pole controls, foot/hand controllers, constraints, animation layers, full game animation library or native Roblox animation export.
+Those remain Stage 3 work; this package does not claim they are finished.
+
+VALIDATION
+The replacement anim.js is JavaScript syntax checked and ZIP integrity checked. It has not been tested in the live browser against the user's exact character model.
