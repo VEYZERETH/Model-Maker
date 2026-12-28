@@ -570,7 +570,7 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
         mesh.material=b===sel?boneLit:bonePlain;
       }
       if(helper)helper.visible=display==='stick';
-      if(proxyBone===sel&&!proxyDragging&&!bound){
+      if(proxyBone&&proxyBone===sel&&!proxyDragging&&!bound){
         proxy.position.copy(world(sel));model?.getWorldQuaternion(proxy.quaternion);proxy.updateMatrixWorld(true);
       }
     }
