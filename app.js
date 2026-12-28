@@ -172,12 +172,13 @@ for(const id of ['#glb','#stop','#del','#rig'])$(id).addEventListener(id==='#rig
 $('#wsize').oninput=e=>paint.radius(+e.target.value);$('#wmirror').onclick=e=>e.target.classList.toggle('on',paint.mirror());$('#bend').onclick=paint.bend;$('#wundo').onclick=paint.undo;
 
 // Projects, autosave, undo and redo
-const project=setupProject({parts,rig,clips,pick,say,busy:()=>paint.active||anim.active,download:save});
+let anim=null;
+const project=setupProject({parts,rig,clips,pick,say,busy:()=>paint.active||!!anim?.active,download:save});
 $('#pundo').onclick=project.undo;$('#predo').onclick=project.redo;$('#psave').onclick=project.save;$('#popen').onclick=project.open;$('#pback').onclick=project.backup;$('#pnew').onclick=project.fresh;
 $('#pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)project.load(f);};
 
 // Animation
-const anim=setupAnim({parts,clips,say,getPicked:()=>picked,list:$('#clips')});
+anim=setupAnim({parts,clips,say,getPicked:()=>picked,list:$('#clips')});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>anim.add(b.dataset.preset));$('#aplay').onclick=anim.playSelected;$('#astop').onclick=anim.stop;$('#adel').onclick=anim.remove;$('#clips').onchange=anim.playSelected;
 $('#afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const g=await new GLTFLoader().parseAsync(await f.arrayBuffer(),'');anim.bring(g.scene,g.animations);}catch(err){console.error(err);say('Could not use that animation: '+err.message+'.');}};
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='ta')anim.refresh();else anim.stop();}));

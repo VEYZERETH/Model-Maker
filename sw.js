@@ -1,4 +1,4 @@
-const C='model-maker-v24-stage1';
+const C='model-maker-v24-stage1-fix1';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   const keys=await caches.keys();
