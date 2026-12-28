@@ -1,9 +1,14 @@
-# Model Maker — TRELLIS.2 starter files
+# Model Maker v21 — Stage 1
 
-This bundle contains:
-- `trellis.js`: browser-side API bridge to Microsoft's TRELLIS.2 Hugging Face Space.
-- `INTEGRATION.md`: exact additions for `index.html` and `app.js`.
+Replacement package for the user's mobile GitHub upload workflow.
 
-The GitHub connection available in this session could read the repository but GitHub rejected branch creation and file writes (HTTP 403). Therefore these files are a local starter bundle, **not a commit to your repository**.
+Replace only:
+- `index.html`
+- `rig.js`
+- `sw.js`
 
-Follow `INTEGRATION.md` to add the panel and import callback. Keep your existing main branch untouched until you test the integration.
+Keep all other files in the current repository. In particular, do not overwrite
+`app.js` or `trellis.js`; this stage deliberately retains the existing AI generation
+integration and application logic.
+
+See `PHONE-INSTALL.txt` for the exact phone installation steps.

@@ -1,58 +1,279 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Model Maker</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Model Maker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#171c25">
 <style>
-:root{--bg:#0f1218;--panel:#171c25;--btn:#222a36;--line:#2d3644;--text:#e8edf5;--accent:#ff9f1c}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif}
-body{display:flex;flex-direction:column}#view{flex:1;min-height:0;touch-action:none}
-header{display:flex;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 6px;font-weight:700;letter-spacing:.12em;background:var(--panel)}
-header b{color:var(--accent)}#msg{padding:0 14px 8px;background:var(--panel);color:#93a1b5;border-bottom:1px solid var(--line)}
-nav{display:flex;gap:6px;padding:6px 10px;background:var(--panel);overflow-x:auto;flex:none;align-items:center}
-nav:first-of-type{border-top:1px solid var(--line)}nav:last-of-type{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-button,label,select,input[type=password]{flex:none;background:var(--btn);color:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 13px;font:inherit;font-weight:600}
-button:active,label:active{transform:scale(.96)}button:disabled{opacity:.55}.on{background:var(--accent);border-color:var(--accent);color:#14100a}
-input[type=file]{display:none}input[type=color]{flex:none;width:40px;height:36px;background:none;border:0}input[type=range]{accent-color:var(--accent);min-width:110px}
-nav[hidden]{display:none}#tr,#t3d{flex-direction:column;align-items:stretch}.row{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:center}#map{flex:none}
-button.sel{outline:2px solid var(--accent)}#map [data-part]{fill:#4a5a72}#map .sel{fill:var(--accent)}
-nav:first-of-type>*{padding:9px}header{align-items:center}header button{padding:4px 12px;font-size:17px}
-#t3d .ai-help{color:#93a1b5;font-size:12px;line-height:1.4;white-space:normal;max-width:640px}
-#trellisStatus{white-space:normal;line-height:1.4;color:#cbd5e1;max-width:680px}
-#jointSelectedName{font-weight:700;color:#ffbd55;min-width:125px}
-.depth-help{color:#93a1b5;font-size:11px;white-space:normal;line-height:1.35}
-.ai-token{width:min(340px,75vw);font-weight:400}
-</style></head><body><header><span>MODEL<b>FORGE</b></span><span><button id="trash" aria-label="Delete model">🗑</button> <button id="pundo" aria-label="Undo">↶</button> <button id="predo" aria-label="Redo">↷</button> v20</span></header>
-<div id="msg">Version 20. Model Maker ready.</div><div id="view"></div><pre id="panel" hidden style="position:fixed;inset:70px 10px auto;max-height:60%;overflow:auto;white-space:pre-wrap;background:#171c25;border:1px solid #2d3644;border-radius:12px;padding:14px;z-index:5"><code id="report"></code></pre>
-<nav><label class="on">+ Add picture<input id="cut" type="file" accept="image/*"></label><label>Import GLB<input id="imp" type="file" accept=".glb"></label><button id="aid" class="on">AI depth: on</button><button data-tab="tc">Create</button><button data-tab="te">Edit</button><button data-tab="tf">Fingers</button><button data-tab="ts">Sculpt</button><button data-tab="tw">Weights</button><button data-tab="ta">Animate</button><button data-tab="tp">Project</button><button data-tab="t3d">AI 3D</button><button data-tab="tr" class="on">Rig</button></nav>
-<nav id="tc" hidden><button data-dummy="male">Male dummy</button><button data-dummy="female">Female dummy</button><button data-add="box">Box</button><button data-add="ball">Ball</button><button data-add="tube">Tube</button><button data-add="cone">Cone</button><button data-add="ring">Ring</button>
-<label>Picture spin<input id="spin" type="file" accept="image/*"></label>
+:root{--bg:#0f1218;--panel:#171c25;--panel2:#202936;--btn:#263241;--line:#344254;--text:#e8edf5;--muted:#93a1b5;--accent:#ff9f1c}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding-bottom:64px}
+header{height:48px;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:calc(7px + env(safe-area-inset-top)) 12px 6px;background:var(--panel);font-weight:800;letter-spacing:.12em;border-bottom:1px solid var(--line);z-index:5}
+header b{color:var(--accent)}
+header .head-actions{display:flex;align-items:center;gap:5px}
+header button{padding:4px 10px;font-size:17px}
+#msg{min-height:26px;max-height:42px;overflow:hidden;padding:5px 12px;background:var(--panel);color:var(--muted);border-bottom:1px solid var(--line);line-height:1.3}
+#view{flex:1;min-height:0;width:100%;touch-action:none;position:relative}
+#view canvas{display:block;touch-action:none}
+button,label,select,input[type=password],input[type=number]{flex:none;background:var(--btn);color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-weight:600}
+button{cursor:pointer}
+button:active,label:active{transform:scale(.97)}
+button:disabled{opacity:.42;cursor:not-allowed}
+.on{background:var(--accent)!important;border-color:var(--accent)!important;color:#17120b!important}
+input[type=file]{display:none}
+input[type=color]{width:40px;height:36px;padding:2px;background:none;border:0}
+input[type=range]{accent-color:var(--accent);min-width:90px;max-width:100%}
+input[type=number]{width:82px;min-width:0;padding:8px}
+a{color:#ffbd63;text-decoration:none;font-weight:600}
+.tool-dock{position:fixed;z-index:20;left:0;right:0;bottom:0;height:64px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));display:flex;gap:4px;align-items:stretch;overflow-x:auto;overflow-y:hidden;background:#111822;border-top:1px solid var(--line);scrollbar-width:none}
+.tool-dock::-webkit-scrollbar{display:none}
+.tool-dock button{flex:1 0 64px;min-width:61px;max-width:100px;border:0;border-radius:9px;background:transparent;color:#bbc7d6;padding:5px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;letter-spacing:0}
+.tool-dock button .dock-icon{font-size:19px;line-height:1.1}
+.tool-dock button.on{background:#49351d!important;color:#ffd38d!important;outline:1px solid #9f6c2a}
+.tool-panel[hidden]{display:none!important}
+.tool-panel{position:fixed;z-index:18;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));max-height:min(47vh,420px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:11px;background:rgba(23,28,37,.98);border:1px solid #405066;border-radius:15px;box-shadow:0 12px 36px #000a;backdrop-filter:blur(12px)}
+#tr{max-height:min(58vh,520px)}
+#t3d{max-height:min(58vh,520px)}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-11px;margin:-11px -11px 0;padding:10px 11px;background:#171c25;border-bottom:1px solid var(--line);z-index:2}
+.drawer-head strong{font-size:14px}
+.drawer-head button{padding:5px 10px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row>*{max-width:100%}
+.row .grow{flex:1}
+.small-note,.depth-help,.ai-help{color:var(--muted);font-size:11px;line-height:1.4;white-space:normal}
+#map{flex:none;width:76px;height:100px;max-height:100px}
+#map [data-part]{fill:#718198;stroke:#b3c2d5;stroke-width:1}
+#map .sel{fill:var(--accent)}
+.joint-position{display:flex;flex-wrap:wrap;gap:7px;align-items:end;padding:9px;background:#202a37;border:1px solid var(--line);border-radius:10px}
+.joint-position label{display:flex;flex-direction:column;gap:4px;background:none;border:0;padding:0;font-size:11px;color:var(--muted)}
+.joint-position input{width:74px}
+.joint-position .pos-head{width:100%;font-size:12px;color:#ffbd63;font-weight:700}
+#jointSelectedName{font-weight:700;color:#ffbd63;min-width:110px}
+.guide{background:#202a37;border:1px solid var(--line);border-radius:10px;padding:9px}
+.guide summary{cursor:pointer;font-weight:700;color:#ffbd63}
+.guide svg{display:block;width:100%;max-width:270px;height:auto;margin:9px auto;background:#18212c;border-radius:8px}
+.guide p{color:var(--muted);font-size:11px;line-height:1.45;margin:6px 0}
+#panel{position:fixed;z-index:30;inset:60px 10px auto;max-height:65vh;overflow:auto;white-space:pre-wrap;background:#171c25;border:1px solid #405066;border-radius:12px;padding:14px}
+#panel code{white-space:pre-wrap}
+#trellisStatus{white-space:normal;line-height:1.4;color:#cbd5e1}
+#hfToken{width:min(100%,420px);font-weight:400}
+@media(min-width:760px){
+  .tool-panel{left:auto;right:14px;width:min(520px,48vw);max-height:62vh;bottom:76px}
+  #tr{max-height:75vh}
+  #view{height:calc(100vh - 112px)}
+}
+</style>
+</head>
+<body>
+<header>
+  <span>MODEL<b>FORGE</b></span>
+  <span class="head-actions">
+    <button id="trash" aria-label="Delete model">🗑</button>
+    <button id="pundo" aria-label="Undo">↶</button>
+    <button id="predo" aria-label="Redo">↷</button>
+    <small>v21</small>
+  </span>
+</header>
+<div id="msg">Model Maker v21. Your workspace is ready.</div>
+<div id="view"></div>
+<pre id="panel" hidden><code id="report"></code></pre>
+
+<!-- MODEL / CREATE DRAWER: all original model and import actions are retained -->
+<nav id="tc" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Model & Create</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row">
+    <label class="on">+ Add picture<input id="cut" type="file" accept="image/*"></label>
+    <label>Import GLB<input id="imp" type="file" accept=".glb"></label>
+    <button id="aid" class="on">AI depth: on</button>
+  </div>
+  <div class="row">
+    <button data-dummy="male">Male dummy</button><button data-dummy="female">Female dummy</button>
+    <button data-add="box">Box</button><button data-add="ball">Ball</button><button data-add="tube">Tube</button><button data-add="cone">Cone</button><button data-add="ring">Ring</button>
+  </div>
+  <div class="row"><label>Picture spin<input id="spin" type="file" accept="image/*"></label></div>
+  <div class="small-note">Import a GLB, create a practice mannequin, or build a model from a reference image. The AI depth option still controls your existing image-to-mesh workflow.</div>
 </nav>
-<nav id="te" hidden><button data-mode="translate" class="on">Move</button><button data-mode="rotate">Turn</button><button data-mode="scale">Size</button>
-<input id="color" type="color" value="#6fc3b2" aria-label="Color">
-<button id="grip">Grip point</button><button id="pbase">Pivot to base</button><button id="pmid">Pivot to centre</button><button id="info">Inspect</button><button id="copy">Copy</button><button id="flip">Mirror copy</button><button id="wire">Wireframe</button><button id="del">Delete</button>
-<button id="glb">Save GLB</button><button id="stl">Save STL</button>
-<label>Back picture<input id="back" type="file" accept="image/*"></label><span>Thickness <input id="thick" type="range" min="0.1" max="2" step="0.05" value="1"></span></nav>
-<nav id="ts" hidden><button data-brush="puff">Puff</button><button data-brush="dent">Dent</button><button data-brush="smooth">Smooth</button><span>Brush</span><input id="brush" type="range" min="0.05" max="0.6" step="0.01" value="0.18"><button id="sundo">Undo</button></nav>
-<nav id="tw" hidden><button data-paint="add">Add</button><button data-paint="sub">Remove</button><button data-paint="smooth">Smooth</button><button id="wmirror" class="on">Mirror</button><button id="bend">Test bend</button><button id="wundo">Undo</button><span>Brush</span><input id="wsize" type="range" min="0.03" max="0.5" step="0.01" value="0.16"></nav>
-<nav id="tp" hidden><button id="psave">Save project</button><button id="popen">Open saved</button><button id="pback">Backup to file</button><label>Open file<input id="pfile" type="file"></label><button id="pnew">New</button></nav>
-<nav id="ta" hidden><button data-preset="Idle">Idle</button><button data-preset="Walk">Walk</button><button data-preset="Wave">Wave</button><label>Import animation<input id="afile" type="file"></label><select id="clips" aria-label="Animations"></select><button id="aplay">Play</button><button id="astop">Stop</button><button id="adel">Remove</button></nav>
-<nav id="tf" hidden style="flex-direction:column;align-items:stretch"><div class="row"><span>Left</span><button data-finger="Left:All">All</button><button data-finger="Left:Thumb">Thumb</button><button data-finger="Left:Index">Index</button><button data-finger="Left:Middle">Middle</button><button data-finger="Left:Ring">Ring</button><button data-finger="Left:Little">Little</button></div><div class="row"><span>Right</span><button data-finger="Right:All">All</button><button data-finger="Right:Thumb">Thumb</button><button data-finger="Right:Index">Index</button><button data-finger="Right:Middle">Middle</button><button data-finger="Right:Ring">Ring</button><button data-finger="Right:Little">Little</button></div><div class="row"><span>Curl (after Bind)</span><input id="curl" type="range" min="0" max="1.4" step="0.05" value="0"></div></nav>
-<nav id="t3d" hidden>
-  <strong>AI 3D Generation — Microsoft TRELLIS.2</strong>
+
+<!-- EDIT DRAWER: every existing edit control retained -->
+<nav id="te" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Edit & Transform</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row">
+    <button data-mode="translate" class="on">Move</button><button data-mode="rotate">Turn</button><button data-mode="scale">Size</button>
+    <input id="color" type="color" value="#6fc3b2" aria-label="Color">
+  </div>
+  <div class="row">
+    <button id="grip">Grip point</button><button id="pbase">Pivot to base</button><button id="pmid">Pivot to centre</button><button id="info">Inspect</button>
+  </div>
+  <div class="row">
+    <button id="copy">Copy</button><button id="flip">Mirror copy</button><button id="wire">Wireframe</button><button id="del">Delete</button>
+    <button id="glb">Save GLB</button><button id="stl">Save STL</button>
+  </div>
+  <div class="row">
+    <label>Back picture<input id="back" type="file" accept="image/*"></label>
+    <label>Thickness <input id="thick" type="range" min="0.1" max="2" step="0.05" value="1"></label>
+  </div>
+</nav>
+
+<!-- FINGERS -->
+<nav id="tf" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Finger controls</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row"><strong>Left</strong><button data-finger="Left:All">All</button><button data-finger="Left:Thumb">Thumb</button><button data-finger="Left:Index">Index</button><button data-finger="Left:Middle">Middle</button><button data-finger="Left:Ring">Ring</button><button data-finger="Left:Little">Little</button></div>
+  <div class="row"><strong>Right</strong><button data-finger="Right:All">All</button><button data-finger="Right:Thumb">Thumb</button><button data-finger="Right:Index">Index</button><button data-finger="Right:Middle">Middle</button><button data-finger="Right:Ring">Ring</button><button data-finger="Right:Little">Little</button></div>
+  <div class="row"><span>Curl (after Bind)</span><input id="curl" type="range" min="0" max="1.4" step="0.05" value="0"></div>
+</nav>
+
+<!-- SCULPT -->
+<nav id="ts" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Sculpt</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row"><button data-brush="puff">Puff</button><button data-brush="dent">Dent</button><button data-brush="smooth">Smooth</button></div>
+  <div class="row"><span>Brush size</span><input id="brush" type="range" min="0.05" max="0.6" step="0.01" value="0.18"><button id="sundo">Undo</button></div>
+</nav>
+
+<!-- WEIGHTS -->
+<nav id="tw" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Weight painting</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row"><button data-paint="add">Add</button><button data-paint="sub">Remove</button><button data-paint="smooth">Smooth</button><button id="wmirror" class="on">Mirror</button></div>
+  <div class="row"><button id="bend">Test bend</button><button id="wundo">Undo</button><span>Brush</span><input id="wsize" type="range" min="0.03" max="0.5" step="0.01" value="0.16"></div>
+</nav>
+
+<!-- ANIMATION -->
+<nav id="ta" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Animation</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row"><button data-preset="Idle">Idle</button><button data-preset="Walk">Walk</button><button data-preset="Wave">Wave</button><label>Import animation<input id="afile" type="file"></label></div>
+  <div class="row"><select id="clips" aria-label="Animations"></select><button id="aplay">Play</button><button id="astop">Stop</button><button id="adel">Remove</button></div>
+  <div class="small-note">The expanded game-animation library is planned for Stage 3: fists, gestures, jumps, landing, walks, runs, sword stances, attacks, blocks, parries and interactions.</div>
+</nav>
+
+<!-- PROJECT -->
+<nav id="tp" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Project & Recovery</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row"><button id="psave">Save project</button><button id="popen">Open saved</button><button id="pback">Backup to file</button><label>Open file<input id="pfile" type="file"></label><button id="pnew">New</button></div>
+  <div class="small-note">Save a project on this phone or export a backup file before major edits.</div>
+</nav>
+
+<!-- AI GENERATION: preserves current v20 API integration -->
+<nav id="t3d" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>AI 3D Generation — TRELLIS.2</strong><button data-close-drawer>Close ✕</button></div>
   <div class="row"><label>Choose reference image<input id="trellisImage" type="file" accept="image/png,image/jpeg,image/webp"></label><span id="trellisFileName" class="ai-help">No image selected</span></div>
-  <div class="row"><input id="hfToken" class="ai-token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste your Hugging Face read token (hf_…)"><button id="clearHFToken">Clear token</button></div>
-  <div class="row"><label>Geometry resolution <select id="trellisResolution"><option value="512" selected>512 — best first test</option><option value="1024">1024 — more detail</option><option value="1536">1536 — highest</option></select></label>
-  <label>Face target <select id="trellisFaces"><option value="100000" selected>100,000 — lighter</option><option value="200000">200,000</option><option value="300000">300,000 — detailed</option><option value="500000">500,000 — heavy</option></select></label>
-  <label>Texture <select id="trellisTexture"><option value="1024" selected>1K</option><option value="2048">2K</option><option value="4096">4K</option></select></label></div>
+  <div class="row"><input id="hfToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste Hugging Face read token (hf_…)"><button id="clearHFToken">Clear token</button></div>
+  <div class="row">
+    <label>Resolution <select id="trellisResolution"><option value="512" selected>512 — first test</option><option value="1024">1024 — more detail</option><option value="1536">1536 — highest</option></select></label>
+    <label>Faces <select id="trellisFaces"><option value="100000" selected>100,000 — lighter</option><option value="200000">200,000</option><option value="300000">300,000 — detailed</option><option value="500000">500,000 — heavy</option></select></label>
+    <label>Texture <select id="trellisTexture"><option value="1024" selected>1K</option><option value="2048">2K</option><option value="4096">4K</option></select></label>
+  </div>
   <button id="generate3d" class="on">Generate 3D model</button>
-  <span id="trellisStatus">Upload one clear image with the whole subject visible. TRELLIS.2 will return a GLB into this workspace.</span>
-  <span class="ai-help">Your token stays only in this page's memory; it is not saved in browser storage or committed to GitHub. Generation uses your Hugging Face account quota. For a character, use one front-view image, separated arms/hands, and a plain or transparent background.</span>
-  <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">Hugging Face token settings</a>
-  <a href="https://huggingface.co/spaces/microsoft/TRELLIS.2" target="_blank" rel="noopener">Open the official TRELLIS.2 Space</a>
+  <span id="trellisStatus">Upload one clear image with the whole subject visible. The generated GLB will load into this workspace.</span>
+  <span class="ai-help">Your token stays in this page's memory only. Do not commit it to GitHub. Generation uses your Hugging Face GPU allowance.</span>
+  <div class="row"><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">Hugging Face token settings</a><a href="https://huggingface.co/spaces/microsoft/TRELLIS.2" target="_blank" rel="noopener">Official TRELLIS.2 Space</a></div>
 </nav>
-<nav id="tr"><div style="display:flex;gap:8px"><svg id="map" viewBox="0 0 100 130" width="92" height="120"><circle cx="50" cy="16" r="13" data-part="head"/><rect x="37" y="32" width="26" height="40" rx="6" data-part="body"/><path d="M37 36H16M63 36H84" stroke="#8aa" stroke-width="7" data-part="body"/><circle cx="9" cy="36" r="9" data-part="rhand"/><circle cx="91" cy="36" r="9" data-part="lhand"/><path d="M38 74h11v40H36zM51 74h11l2 40H51z" data-part="legs"/><path d="M30 117h19v11H30zM51 117h19v11H51z" data-part="feet"/></svg><div class="row"><button data-part="all">Whole body</button><button id="front">Front view</button><button id="side">Side view</button><button id="mirror" class="on">Mirror</button><button id="undo">Undo</button><button id="reset">Reset rig</button></div></div><div class="row"><select id="rig"><option value="">New rig…</option><option value="human">Human</option><option value="animal">Animal</option><option value="bird">Bird</option><option value="spider">Spider</option><option value="serpent">Snake</option><option value="creature">Creature</option></select><select id="addpart" aria-label="Add part"><option value="">Add part…</option><option value="tail">Tail</option><option value="wing">Wings</option><option value="tentacle">Tentacles</option><option value="head">Extra head</option><option value="arm">Arms</option><option value="leg">Legs</option></select><select id="tree" aria-label="Bone list"><option value="">Bone list…</option></select><button id="rename">Rename</button><button id="parent">Set parent</button><button id="aij">✨ AI joints</button><button id="arms">+ Arms</button><button id="joint">+ Joint</button><button id="cutj">Delete joint</button><button id="bind">Bind</button><button id="rest">Reset pose</button><button id="stop">Remove dots</button></div>
-<div class="row" id="joint-depth-tools"><span id="jointSelectedName">No joint selected</span><label>Depth <input id="jointDepth" type="range" min="-100" max="100" step="1" value="0" disabled></label><button id="resetJointDepth" disabled>Reset depth</button><button id="jointXray" class="on">X-ray: ON</button></div><div class="depth-help">Select a joint, then drag it across the view. Use Depth to move it toward or away from the camera. X-ray shows dots through the mesh; switch it off to hide dots behind the surface. The Bone List can select hidden joints.</div></nav>
-<script>addEventListener('error',e=>{document.getElementById('msg').textContent='App error: '+(e.message||'a file failed to load')},true);</script>
+
+<!-- RIG -->
+<nav id="tr" class="tool-panel" hidden>
+  <div class="drawer-head"><strong>Rigging studio</strong><button data-close-drawer>Close ✕</button></div>
+  <div class="row">
+    <svg id="map" viewBox="0 0 100 130" aria-label="Body region selector">
+      <circle cx="50" cy="16" r="13" data-part="head"/><rect x="37" y="32" width="26" height="40" rx="6" data-part="body"/>
+      <path d="M37 36H16M63 36H84" stroke="#8aa" stroke-width="7" data-part="body"/>
+      <circle cx="9" cy="36" r="9" data-part="rhand"/><circle cx="91" cy="36" r="9" data-part="lhand"/>
+      <path d="M38 74h11v40H36zM51 74h11l2 40H51z" data-part="legs"/>
+      <path d="M30 117h19v11H30zM51 117h19v11H51z" data-part="feet"/>
+    </svg>
+    <div class="row grow">
+      <button data-part="all">Whole body</button><button id="front">Front</button><button id="side">Side</button>
+      <button id="mirror" class="on">Mirror</button><button id="undo">Undo</button><button id="reset">Reset rig</button>
+    </div>
+  </div>
+  <div class="row">
+    <label>Rig type <select id="rig"><option value="">New rig…</option><option value="human">Human</option><option value="animal">Animal</option><option value="bird">Bird</option><option value="spider">Spider</option><option value="serpent">Snake</option><option value="creature">Creature</option></select></label>
+    <label>Add appendage <select id="addpart" aria-label="Add part"><option value="">Add part…</option><option value="tail">Tail</option><option value="wing">Wings</option><option value="tentacle">Tentacles</option><option value="head">Extra head</option><option value="arm">Arms</option><option value="leg">Legs</option></select></label>
+  </div>
+  <div class="row">
+    <label class="grow">Bone list <select id="tree" aria-label="Bone list"><option value="">Bone list…</option></select></label>
+    <button id="rename">Rename</button><button id="parent">Set parent</button>
+  </div>
+  <div class="row">
+    <button id="aij">✨ AI joints</button><button id="arms">+ Arms</button><button id="joint">+ Joint</button>
+    <button id="cutj">Delete joint</button><button id="bind" class="on">Bind</button>
+    <button id="rest">Reset pose</button><button id="stop">Remove dots</button>
+  </div>
+  <div class="joint-position">
+    <div class="pos-head">Selected joint: <span id="jointSelectedName">None</span></div>
+    <label>X <input id="jointX" type="number" step="0.001" inputmode="decimal" disabled></label>
+    <label>Y <input id="jointY" type="number" step="0.001" inputmode="decimal" disabled></label>
+    <label>Z <input id="jointZ" type="number" step="0.001" inputmode="decimal" disabled></label>
+    <span class="small-note">World position. Tap a value, edit it, then press Enter or leave the field.</span>
+  </div>
+  <div class="row">
+    <label>Character depth (local Z) <input id="jointDepth" type="range" min="-100" max="100" step="1" value="0" disabled></label>
+    <button id="resetJointDepth" disabled>Reset depth</button>
+    <button id="jointXray" class="on">X-ray: ON</button>
+  </div>
+  <div class="row">
+    <label>Bone display
+      <select id="boneDisplay">
+        <option value="octahedral" selected>Blender-style octahedral</option>
+        <option value="stick">Dots + lines</option>
+        <option value="dots">Dots only</option>
+      </select>
+    </label>
+    <span class="small-note">Use the XYZ arrows on the selected joint for direct 3D movement.</span>
+  </div>
+  <div class="depth-help">Select a bone by tapping its body or choosing it from Bone List. Use the coloured XYZ gizmo for true 3D movement. The depth slider always follows the character's local Z axis, not the camera. Numeric fields allow precise placement.</div>
+
+  <details class="guide">
+    <summary>Rigging diagrams & quick guide</summary>
+    <p><b>Human:</b> Root/Hips → Spine → Chest → Neck → Head. Shoulder → UpperArm → LowerArm → Hand. Each finger branches from the hand. Hips → UpperLeg → LowerLeg → Foot → Toes.</p>
+    <svg viewBox="0 0 250 300" role="img" aria-label="Human skeleton rigging diagram">
+      <g stroke="#8db7dc" stroke-width="5" stroke-linecap="round" fill="none">
+        <path d="M125 34V67M125 67L125 115M125 115L125 155M125 155L92 164L70 198L65 229M125 155L158 164L180 198L185 229M125 115L92 128L55 130L25 139M125 115L158 128L195 130L225 139"/>
+        <path d="M125 155L105 210L100 260L91 275M125 155L145 210L150 260L159 275"/>
+        <path d="M25 139L17 130M25 139L14 143M225 139L233 130M225 139L236 143"/>
+      </g>
+      <g fill="#ffb43a" stroke="#fff0d0" stroke-width="1">
+        <circle cx="125" cy="24" r="12"/><circle cx="125" cy="67" r="5"/><circle cx="125" cy="115" r="6"/><circle cx="125" cy="155" r="6"/>
+        <circle cx="92" cy="164" r="5"/><circle cx="70" cy="198" r="5"/><circle cx="65" cy="229" r="5"/>
+        <circle cx="158" cy="164" r="5"/><circle cx="180" cy="198" r="5"/><circle cx="185" cy="229" r="5"/>
+        <circle cx="105" cy="210" r="5"/><circle cx="100" cy="260" r="5"/><circle cx="145" cy="210" r="5"/><circle cx="150" cy="260" r="5"/>
+      </g>
+      <g fill="#cbd5e1" font-size="9"><text x="143" y="26">Head</text><text x="137" y="70">Neck</text><text x="137" y="116">Chest</text><text x="137" y="157">Hips</text><text x="14" y="118">Arms</text><text x="16" y="247">Hands</text><text x="166" y="278">Feet</text></g>
+    </svg>
+    <p><b>Quadruped:</b> Root/pelvis → spine → chest → neck → head. Four limb chains branch from shoulder and hip regions. Add tail bones along the tail, and use toe/paw endpoints.</p>
+    <svg viewBox="0 0 280 150" role="img" aria-label="Quadruped skeleton rigging diagram">
+      <g stroke="#8db7dc" stroke-width="5" stroke-linecap="round" fill="none">
+        <path d="M38 67L88 59L140 63L188 66L226 60M38 67L18 51L8 46M88 59L78 96L75 125M116 61L110 100L106 126M184 66L177 103L174 128M210 63L220 98L226 125"/>
+      </g>
+      <g fill="#ffb43a" stroke="#fff0d0" stroke-width="1"><circle cx="38" cy="67" r="6"/><circle cx="88" cy="59" r="6"/><circle cx="140" cy="63" r="6"/><circle cx="188" cy="66" r="6"/><circle cx="226" cy="60" r="7"/><circle cx="78" cy="96" r="5"/><circle cx="110" cy="100" r="5"/><circle cx="177" cy="103" r="5"/><circle cx="220" cy="98" r="5"/></g>
+      <g fill="#cbd5e1" font-size="9"><text x="13" y="87">Tail</text><text x="102" y="44">Spine</text><text x="232" y="49">Head</text><text x="80" y="143">Leg joints</text></g>
+    </svg>
+    <p>Diagrams are placement guides, not an automatic anatomy detector. Always inspect the joints before binding.</p>
+  </details>
+</nav>
+
+<!-- Compact bottom navigation: drawer buttons, not a permanent toolbar -->
+<nav id="tool-dock" class="tool-dock" aria-label="Main tools">
+  <button data-tab="tc"><span class="dock-icon">◫</span><span>Model</span></button>
+  <button data-tab="te"><span class="dock-icon">↔</span><span>Edit</span></button>
+  <button data-tab="tr"><span class="dock-icon">◇</span><span>Rig</span></button>
+  <button data-tab="tf"><span class="dock-icon">✋</span><span>Hands</span></button>
+  <button data-tab="ts"><span class="dock-icon">✦</span><span>Sculpt</span></button>
+  <button data-tab="tw"><span class="dock-icon">◉</span><span>Weights</span></button>
+  <button data-tab="ta"><span class="dock-icon">▶</span><span>Animate</span></button>
+  <button data-tab="tp"><span class="dock-icon">▣</span><span>Project</span></button>
+  <button data-tab="t3d"><span class="dock-icon">✧</span><span>AI 3D</span></button>
+</nav>
+
+<script>
+addEventListener('error',e=>{const msg=document.getElementById('msg');if(msg)msg.textContent='App error: '+(e.message||'a file failed to load');},true);
+document.querySelectorAll('[data-close-drawer]').forEach(button=>button.addEventListener('click',()=>{
+  const panel=button.closest('.tool-panel');if(panel)panel.hidden=true;
+  document.querySelectorAll('#tool-dock [data-tab]').forEach(item=>item.classList.remove('on'));
+}));
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="app.js"></script>
-</body></html>
+</body>
+</html>
