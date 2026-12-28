@@ -1,0 +1,77 @@
+MODEL MAKER v24 — SAFE RE-RIG RECOVERY PATCH
+
+WHY RE-RIGGING IS BLOCKED
+The current rig.js start() function intentionally rejects SkinnedMesh objects:
+  if(meshesOf(m).some(o=>o.isSkinnedMesh)){
+    say('This model already has a rig. Use Inspect to see it.');
+    return;
+  }
+That is why the already-bound character cannot be passed directly into Rig > Human again.
+
+WHAT THIS PATCH ADDS
+A "Rebuild rig from mesh" control:
+- If the character is already bound, it converts the existing SkinnedMesh geometry back into ordinary Mesh geometry.
+- It removes skinIndex / skinWeight attributes only; it keeps the mesh geometry and material.
+- It then generates a fresh skeleton using the existing detected rig type.
+- If the rig is not yet bound, it simply recreates the starting skeleton on the same mesh.
+- Existing bone edits and skin weights are intentionally discarded. Save a project backup first.
+
+PATCH INSTRUCTIONS — edit rig.js
+
+1) Find the end of the start() function. It currently ends with this exact status line:
+   say('Armature created inside the character. Fit and adjust it, then mark the hands before Bind.');}
+
+Immediately AFTER that line, insert:
+
+function rebuildRigFromMesh(){
+  if(!model){say('Select a character first.');return;}
+  const skinned=meshesOf(model).some(m=>m.isSkinnedMesh);
+  if(!skinned){
+    start(type||'human',model);
+    pick(model);
+    say('Fresh editable armature created on the existing mesh. Inspect it before Bind.');
+    return;
+  }
+  if(!confirm('Rebuild this rig? The mesh and materials are kept, but the current bones and skin weights will be replaced. Export a backup first.'))return;
+  const old=model,editable=new THREE.Group();
+  let converted=0;
+  old.traverse(o=>{
+    if(!o.isSkinnedMesh)return;
+    const g=o.geometry.clone();
+    g.deleteAttribute('skinIndex');
+    g.deleteAttribute('skinWeight');
+    const mesh=new THREE.Mesh(g,o.material);
+    mesh.name=o.name||'Body';
+    mesh.frustumCulled=false;
+    editable.add(mesh);
+    converted++;
+  });
+  if(!converted){say('No skinned mesh was found to rebuild.');return;}
+  parts.remove(old);
+  if(helper)scene.remove(helper);
+  helper=null;model=editable;bound=false;bones=[];armature=null;sel=null;
+  parts.add(editable);
+  start(type||'human',editable);
+  pick(editable);
+  say('Rig rebuilt from the preserved character mesh. Inspect the full skeleton, then Bind once.');
+}
+
+2) In buildStudioUI(), locate the panel.innerHTML template. Immediately after the Armature workspace </details> block, insert this block:
+
+      <details>
+        <summary>Rig recovery & rebuild</summary>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="rigRebuildMesh" class="on">Rebuild rig from mesh</button>
+        </div>
+        <p class="small-note">Use this if you removed a limb or the character is already bound. The mesh and materials are kept; the old skeleton and weights are replaced. Save a project backup first.</p>
+      </details>
+
+3) In buildStudioUI(), after the existing line that wires rigFrame / rigFit / rigResetArm / rigDoneArm, add this line:
+
+    panel.querySelector('#rigRebuildMesh').onclick=rebuildRigFromMesh;
+
+4) Save rig.js and reload the app. Open Rig → Rig recovery & rebuild → Rebuild rig from mesh.
+   Review the new skeleton while it is still unbound. Do NOT press Bind until the arms and legs visibly line up.
+
+IMPORTANT
+This patch is intentionally not applied automatically because GitHub's connected write action rejected repository writes in this session. The ZIP includes this exact patch text for manual insertion.

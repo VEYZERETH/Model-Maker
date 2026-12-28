@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 const ALIAS={spine1:'chest',spine2:'upperchest',leftarm:'leftupperarm',rightarm:'rightupperarm',leftforearm:'leftlowerarm',rightforearm:'rightlowerarm',
   leftupleg:'leftupperleg',rightupleg:'rightupperleg',leftleg:'leftlowerleg',rightleg:'rightlowerleg',lefttoebase:'lefttoes',righttoebase:'righttoes',pelvis:'hips'};
-// Makes names from different tools comparable (Mixamo and similar)
 const norm=n=>{let s=n.toLowerCase().replace(/^.*mixamorig\d*/,'').replace(/[^a-z0-9]/g,'').replace('pinky','little').replace(/hand(thumb|index|middle|ring|little)/,'$1');return ALIAS[s]||s;};
 const bonesOf=o=>{const l=[];o.traverse(b=>{if(b.isBone)l.push(b);});return l;};
 
-// Copies a clip from one skeleton to ours. Our rest rotations are all zero, so we copy each bone's turn away from its own rest.
 export function retarget(source,clip,target){
   const from=new Map(),to=bonesOf(target);source.updateMatrixWorld(true);
   for(const b of bonesOf(source)){const k=norm(b.name);if(!from.has(k))from.set(k,{b,rest:b.getWorldQuaternion(new THREE.Quaternion()).invert()});}
@@ -18,7 +16,7 @@ export function retarget(source,clip,target){
   for(let f=0;f<=frames;f++){
     const t=clip.duration*f/frames;mixer.setTime(Math.min(t,clip.duration-1e-4));source.updateMatrixWorld(true);times.push(t);
     const world=new Map();
-    for(const b of to){ // parents come before children
+    for(const b of to){
       const above=world.get(b.parent)||new THREE.Quaternion(),m=from.get(norm(b.name));
       const want=m?m.b.getWorldQuaternion(new THREE.Quaternion()).multiply(m.rest):above.clone();
       world.set(b,want);if(rot.has(b))rot.get(b).push(...above.clone().invert().multiply(want).toArray());}
@@ -30,27 +28,37 @@ export function retarget(source,clip,target){
   return new THREE.AnimationClip(clip.name||'Imported',clip.duration,tracks);
 }
 
-// Built-in loops for the named humanoid skeleton:
-// [front-plane roll around Z, forward/back tilt around X, fore-aft arm swing around Y]
+// Walk uses the shoulder joint as the arm pivot. Angle tuple: [Z, X, Y].
+// The two arms are mirrored in space, so the same Y rotation moves them in opposite directions.
 export function preset(kind){
   const N=24,dur=kind==='Walk'?1.1:kind==='Wave'?1.6:3,times=[...Array(N+1).keys()].map(i=>dur*i/N),sin=Math.sin;
-  const pose=a=>{const r={LeftUpperArm:[-1.3,0],RightUpperArm:[1.3,0],Spine:[0,0],Head:[0,0]};
+  const pose=a=>{
+    const r={Spine:[0,0,0],Head:[0,0,0]};
     if(kind==='Walk')for(const [n,s] of [['Left',1],['Right',-1]]){
-      // Shoulder is the actual arm pivot. Rotate it around Y for fore/aft swing;
-      // the opposite arm direction makes the two arms swing in opposition.
-      // A small Z adduction brings the A-pose arms closer to a natural walking pose.
-      r[n+'Shoulder']=[-.38*s,0,.34*sin(a)];
+      // Slight shoulder adduction keeps the A-pose arms nearer the sides.
+      // Y-axis oscillation swings the left and right arms in opposition.
+      r[n+'Shoulder']=[-.22*s,0,.28*sin(a)];
       r[n+'UpperArm']=[0,0,0];
       r[n+'LowerArm']=[0,0,0];
-      r[n+'UpperLeg']=[0,-.5*s*sin(a)];r[n+'LowerLeg']=[0,.8*Math.max(0,s*Math.cos(a))];
-      r.Spine=[0,.06];}
-    if(kind==='Idle'){r.Spine=[0,.025*sin(a)];r.Head=[0,-.02*sin(a)];r.LeftUpperArm=[-1.3+.03*sin(a),0];r.RightUpperArm=[1.3-.03*sin(a),0];}
-    if(kind==='Wave'){r.RightUpperArm=[-.35,0];r.RightLowerArm=[-1.3-.4*sin(2*a),0];}
-    return r;};
+      r[n+'UpperLeg']=[0,-.5*s*sin(a),0];
+      r[n+'LowerLeg']=[0,.8*Math.max(0,s*Math.cos(a)),0];
+      r.Spine=[0,.06,0];
+    }
+    if(kind==='Idle'){
+      // Keep the skeleton's actual rest pose. Do not force both arms down and inward.
+      r.Spine=[0,.025*sin(a),0];
+      r.Head=[0,-.02*sin(a),0];
+    }
+    if(kind==='Wave'){
+      r.RightUpperArm=[-.35,0,0];
+      r.RightLowerArm=[-1.3-.4*sin(2*a),0,0];
+    }
+    return r;
+  };
   const keys=times.map((t,i)=>pose(i/N*Math.PI*2)),X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
   return new THREE.AnimationClip(kind,dur,Object.keys(keys[0]).map(name=>new THREE.QuaternionKeyframeTrack(name+'.quaternion',times,
     keys.flatMap(k=>{
-      const v=k[name];
+      const v=k[name]||[0,0,0];
       return new THREE.Quaternion().setFromAxisAngle(X,v[1]||0)
         .multiply(new THREE.Quaternion().setFromAxisAngle(Z,v[0]||0))
         .multiply(new THREE.Quaternion().setFromAxisAngle(Y,v[2]||0)).toArray();
