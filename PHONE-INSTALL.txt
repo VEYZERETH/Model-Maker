@@ -1,61 +1,29 @@
-MODEL MAKER v21 — PHONE INSTALLATION
+MODEL MAKER v22 — PHONE INSTALL
 
-This is Stage 1: rigging foundation + mobile interface.
-It preserves the existing Model Maker app.js, TRELLIS.2 integration, sculpting,
-weight painting, projects, fingers, animation, importing and exporting.
+This package includes the v21 mobile workspace plus the Phase 2 anatomy scan.
 
-REPLACE THESE THREE FILES IN YOUR EXISTING REPOSITORY ROOT:
-1. index.html
-2. rig.js
-3. sw.js
+1. Download and extract this ZIP on your phone.
+2. Open your VEYZERETH/Model-Maker GitHub repository.
+3. In the repository root, upload the five files listed below.
+4. Replace the existing files when GitHub asks, and add anatomy.js as a new file.
+5. Commit the changes to the main branch.
+6. Open your published Model Maker app and refresh it. The service-worker cache version is updated to v22.
 
-DO NOT delete or replace:
-- app.js
-- trellis.js
-- ai.js
-- fit.js
-- anim.js
-- paint.js
-- sculpt.js
-- project.js
-- other existing files
+FILES TO REPLACE:
+- index.html
+- rig.js
+- mannequin.js
+- sw.js
 
-PHONE STEPS:
-1. Download and extract model-maker-v21-stage1.zip.
-2. Open https://github.com/VEYZERETH/Model-Maker
-3. Open the repository root.
-4. Choose Add file -> Upload files.
-5. Select index.html, rig.js and sw.js from the extracted folder.
-6. Commit to main, replacing the files with the same names.
-7. Wait for GitHub Pages to finish deploying.
-8. Close the old app tab completely, then reopen the app.
-9. If the old layout remains, use Chrome site settings to clear the site's cached files
-   (do not clear saved site data unless you have exported your project).
+NEW FILE TO ADD:
+- anatomy.js
 
-NEW FEATURES:
-- Blender-style octahedral bone display.
-- Dots + lines and dots-only display options.
-- True local XYZ transform gizmo on selected, unbound joints.
-- Numeric X/Y/Z position controls.
-- Local character-Z depth slider (front/back; not camera direction).
-- X-ray on/off and occlusion-aware picking.
-- Collapsible mobile drawers and a compact bottom toolbar.
-- Rigging quick-guide diagrams for human and quadruped placement.
+DO NOT replace app.js, fit.js, ai.js, anim.js, trellis.js, or any other existing module.
 
-HOW TO MOVE A JOINT:
-1. Open Rig.
-2. Select a bone by tapping its octahedral body or choosing it from Bone List.
-3. Use the coloured X/Y/Z gizmo to move it in 3D.
-4. Or enter exact X, Y and Z coordinates.
-5. Use Character depth (local Z) for front/back adjustments.
-6. Use X-ray ON to see through the mesh; OFF to hide joints behind it.
-7. Inspect the whole skeleton before pressing Bind.
+FIRST TEST:
+- Open Model drawer and add a Male dummy or Female dummy.
+- Open Rig drawer and press Scan mesh & auto-rig.
+- Check the joints carefully before pressing Bind.
+- Bind the practice dummy and test a limb rotation.
 
-IMPORTANT:
-- Make a project backup before replacing files.
-- This update does not yet add automatic animal anatomy detection, Rigify-style FK/IK,
-  full retopology, or the expanded animation library. Those belong to later roadmap stages.
-- The new octahedral bones are a visual representation. The actual joint hierarchy and
-  skinning still use Three.js bones.
-- The XYZ gizmo uses the existing TransformControls instance. When editing bones, it
-  attaches to a proxy so moving one joint does not drag its child joints automatically.
+The mesh scan runs locally in the browser and does not upload the model. It produces an editable starting rig; it is not guaranteed to understand every unusual creature perfectly. Use a practice dummy first.

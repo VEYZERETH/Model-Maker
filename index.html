@@ -75,10 +75,10 @@ a{color:#ffbd63;text-decoration:none;font-weight:600}
     <button id="trash" aria-label="Delete model">🗑</button>
     <button id="pundo" aria-label="Undo">↶</button>
     <button id="predo" aria-label="Redo">↷</button>
-    <small>v21</small>
+    <small>v22</small>
   </span>
 </header>
-<div id="msg">Model Maker v21. Your workspace is ready.</div>
+<div id="msg">Model Maker v22. Mesh anatomy scan ready.</div>
 <div id="view"></div>
 <pre id="panel" hidden><code id="report"></code></pre>
 
@@ -195,8 +195,12 @@ a{color:#ffbd63;text-decoration:none;font-weight:600}
     <label class="grow">Bone list <select id="tree" aria-label="Bone list"><option value="">Bone list…</option></select></label>
     <button id="rename">Rename</button><button id="parent">Set parent</button>
   </div>
+  <div class="guide">
+    <div class="row"><button id="scanAnatomy" class="on">Scan mesh & auto-rig</button><span class="small-note">On-device 3D anatomy scan · mesh stays on this phone</span></div>
+    <div id="anatomyStatus" class="small-note">Select an unrigged model, then scan it to suggest a humanoid, quadruped, bird, multi-limbed or serpentine starting rig.</div>
+  </div>
   <div class="row">
-    <button id="aij">✨ AI joints</button><button id="arms">+ Arms</button><button id="joint">+ Joint</button>
+    <button id="aij">✨ AI joints (picture)</button><button id="arms">+ Arms</button><button id="joint">+ Joint</button>
     <button id="cutj">Delete joint</button><button id="bind" class="on">Bind</button>
     <button id="rest">Reset pose</button><button id="stop">Remove dots</button>
   </div>

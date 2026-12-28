@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {fitHuman} from './fit.js';
+import {scanAnatomy} from './anatomy.js';
 
 const PARTS={
   all:/./,head:/Neck|Head/,body:/Hips|Spine|Chest|Neck|Shoulder|Arm|Hand$/,
@@ -8,9 +9,18 @@ const PARTS={
   legs:/Hips|Leg|Foot/,feet:/Foot|Toes/
 };
 const meshesOf=o=>{const l=[];o?.traverse(m=>{if(m.isMesh)l.push(m);});return l;};
-function pointsOf(o){
-  o.updateWorldMatrix(true,true);const out=[],v=new THREE.Vector3();
-  for(const m of meshesOf(o)){const A=m.geometry.attributes.position;for(let i=0;i<A.count;i++){v.fromBufferAttribute(A,i).applyMatrix4(m.matrixWorld);out.push([v.x,v.y,v.z]);}}
+function pointsOf(o,maxPoints=32000){
+  o.updateWorldMatrix(true,true);const out=[],v=new THREE.Vector3(),meshes=meshesOf(o);
+  const total=meshes.reduce((n,m)=>n+(m.geometry.attributes.position?.count||0),0);
+  const stride=Math.max(1,Math.ceil(total/maxPoints));
+  for(const m of meshes){
+    const A=m.geometry.attributes.position;if(!A)continue;
+    for(let i=0;i<A.count;i+=stride){
+      v.fromBufferAttribute(A,i).applyMatrix4(m.matrixWorld);out.push([v.x,v.y,v.z]);
+      if(out.length>=maxPoints)break;
+    }
+    if(out.length>=maxPoints)break;
+  }
   return out;
 }
 function octahedralGeometry(){
@@ -112,31 +122,86 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     const by={};for(const j of fitHuman(pointsOf(model)))by[j.name]=joint(j.name,by[j.parent]||null,new THREE.Vector3(...j.p));
   }
   function animal(){
-    const face=model.userData.faceLeft?-1:1,F=([x,y])=>[x*face,y];
-    const hips=joint('hips',null,at(F([-.25,.6]))),chest=chain(['spine','chest'],hips,[[0,.62],[.2,.62]].map(F));
-    chain(['neck','head','headTop'],chest,[[.3,.72],[.38,.82],[.48,.8]].map(F));
-    chain(['tail'],hips,[[-.33,.65],[-.4,.6],[-.48,.52]].map(F));
-    for(const [n,p,x] of [['backNear',hips,-.27],['backFar',hips,-.18],['frontNear',chest,.2],['frontFar',chest,.28]])
-      chain([n+'Hip',n+'Knee',n+'Toe'],p,[[x,.45],[x,.25],[x+.02,.04]].map(F));
+    // Fit a four-legged body along its longest horizontal axis instead of assuming X is forward.
+    const alongX=size.x>=size.z,longAxis=alongX?getLocalAxis('x'):getLocalAxis('z');
+    const sideAxis=alongX?getLocalAxis('z'):getLocalAxis('x'),up=getLocalAxis('y');
+    if(model.userData.faceLeft)longAxis.negate();
+    const length=Math.max(size.x,size.z)*.46,wide=Math.max(.08,Math.min(size.x,size.z)*.34);
+    const P=(l,y,w=0)=>mid.clone().addScaledVector(longAxis,l*length).addScaledVector(up,(y-.5)*size.y).addScaledVector(sideAxis,w*wide);
+    const hips=joint('Hips',null,P(-.13,.49)),spine=joint('Spine',hips,P(-.02,.52)),chest=joint('Chest',spine,P(.14,.54));
+    const neck=joint('Neck',chest,P(.31,.59)),head=joint('Head',neck,P(.43,.62));
+    const tail1=joint('Tail1',hips,P(-.31,.51)),tail2=joint('Tail2',tail1,P(-.48,.47));
+    for(const [front,t] of [[false,-.25],[true,.20]])for(const [side,label] of [[-1,'Right'],[1,'Left']]){
+      const root=joint((front?'Front':'Rear')+label+'Hip',front?chest:hips,P(t,.47,side*.2));
+      const knee=joint((front?'Front':'Rear')+label+'Knee',root,P(t+(front?-.015:.055),.25,side*.28));
+      const ankle=joint((front?'Front':'Rear')+label+'Ankle',knee,P(t+(front?-.015:.055),.075,side*.29));
+      joint((front?'Front':'Rear')+label+'Paw',ankle,P(t+(front?.045:.105),.045,side*.30));
+    }
   }
   function bird(){
-    const hips=joint('hips',null,at([0,.4])),chest=chain(['spine','chest'],hips,[[0,.5],[0,.6]]);
-    chain(['neck','head'],chest,[[0,.75],[0,.9]]);chain(['tail1','tail2'],hips,[[0,.3],[0,.2]]);
-    for(const [n,s] of [['Left',1],['Right',-1]]){
-      chain([1,2,3].map(i=>n+'Wing'+i),chest,[.12,.28,.46].map(x=>[s*x,.62]));
-      chain([n+'Leg',n+'Foot'],hips,[[s*.08,.25],[s*.09,.04]]);
+    // Wings extend along the wider horizontal axis; the body follows the other axis.
+    const wingsX=size.x>=size.z,wingAxis=wingsX?getLocalAxis('x'):getLocalAxis('z');
+    const bodyAxis=wingsX?getLocalAxis('z'):getLocalAxis('x'),up=getLocalAxis('y');
+    const span=Math.max(size.x,size.z)*.47,body=Math.max(.08,Math.min(size.x,size.z)*.36);
+    const P=(b,y,w=0)=>mid.clone().addScaledVector(bodyAxis,b*body).addScaledVector(up,(y-.5)*size.y).addScaledVector(wingAxis,w*span);
+    const hips=joint('Hips',null,P(-.12,.43)),spine=joint('Spine',hips,P(0,.52)),chest=joint('Chest',spine,P(.16,.58));
+    const neck=joint('Neck',chest,P(.34,.72)),head=joint('Head',neck,P(.43,.89));
+    const tail1=joint('Tail1',hips,P(-.28,.38)),tail2=joint('Tail2',tail1,P(-.45,.34));
+    for(const [name,sign] of [['Left',1],['Right',-1]]){
+      let parent=chest;
+      [.14,.30,.43,.49].forEach((w,i)=>{parent=joint(name+'Wing'+(i+1),parent,P(.10+i*.025,.60,sign*w));});
+      const leg=joint(name+'Leg',hips,P(0,.24,sign*.10));
+      const foot=joint(name+'Foot',leg,P(.03,.055,sign*.12));joint(name+'Talons',foot,P(.08,.025,sign*.12));
     }
   }
   function spider(){
-    const hips=joint('hips',null,at([0,.5]));chain(['chest','head'],hips,[[0,.65],[0,.8]]);
-    for(const [n,s] of [['Left',1],['Right',-1]])[.85,.65,.4,.2].forEach((y,i)=>
-      chain([1,2,3].map(j=>n+'Leg'+(i+1)+'_'+j),hips,[[s*.15,y],[s*.32,y],[s*.46,y-.15]]));
+    const x=getLocalAxis('x'),z=getLocalAxis('z'),up=getLocalAxis('y'),span=Math.max(size.x,size.z)*.44;
+    const hips=joint('Hips',null,mid.clone().addScaledVector(up,-size.y*.02));
+    const chest=joint('Chest',hips,mid.clone().addScaledVector(up,size.y*.10));
+    joint('Head',chest,mid.clone().addScaledVector(up,size.y*.22));
+    const dirs=[['Left',x,1],['Right',x,-1],['Front',z,1],['Rear',z,-1]];
+    dirs.forEach(([label,axis,sign])=>{
+      const crossAxis=axis===x?z:x;
+      for(let i=0;i<2;i++){
+        const offset=(i===0?-.12:.12)*span,rootPos=mid.clone().addScaledVector(up,-size.y*.01).addScaledVector(axis,sign*span*.08).addScaledVector(crossAxis,offset);
+        const root=joint(label+'Leg'+(i+1)+'Base',chest,rootPos);
+        const kneePos=rootPos.clone().addScaledVector(axis,sign*span*.30).addScaledVector(up,-size.y*.08);
+        const knee=joint(label+'Leg'+(i+1)+'Knee',root,kneePos);
+        const anklePos=kneePos.clone().addScaledVector(axis,sign*span*.27).addScaledVector(up,-size.y*.13);
+        const ankle=joint(label+'Leg'+(i+1)+'Ankle',knee,anklePos);
+        joint(label+'Leg'+(i+1)+'Foot',ankle,anklePos.clone().addScaledVector(axis,sign*span*.10));
+      }
+    });
   }
   function serpent(){
-    const x=[...Array(10).keys()].map(i=>-.46+i*.1);
-    chain(x.map((_,i)=>'body'+(i+1)).slice(1),joint('body1',null,at([x[0],.4])),x.slice(1).map(v=>[v,.4]));
+    const alongX=size.x>=size.z,axis=alongX?getLocalAxis('x'):getLocalAxis('z'),side=alongX?getLocalAxis('z'):getLocalAxis('x'),up=getLocalAxis('y');
+    const length=Math.max(size.x,size.z)*.46,base=mid.clone().addScaledVector(up,-size.y*.02);
+    let parent=null;
+    for(let i=0;i<12;i++){
+      const t=-1+i/11*2,curve=Math.sin(t*Math.PI)*Math.min(size.x,size.z)*.08;
+      const p=base.clone().addScaledVector(axis,t*length).addScaledVector(side,curve);
+      parent=joint('Body'+(i+1),parent,p);
+    }
+    const neck=joint('Neck',parent,base.clone().addScaledVector(axis,length*1.04).addScaledVector(up,size.y*.04));
+    joint('Head',neck,base.clone().addScaledVector(axis,length*1.13).addScaledVector(up,size.y*.06));
   }
-  const KINDS={human,animal,bird,spider,serpent,creature:()=>chain(['spine','chest'],joint('hips',null,at([0,.3])),[[0,.5],[0,.7]])};
+  function creature(){
+    // Conservative fallback with a full editable body, paired limbs and a tail.
+    const x=getLocalAxis('x'),y=getLocalAxis('y'),z=getLocalAxis('z'),H=Math.max(size.y,.1),W=Math.max(size.x,.1);
+    const P=(a,b,c=0)=>mid.clone().addScaledVector(x,a*W*.42).addScaledVector(y,(b-.5)*H).addScaledVector(z,c*Math.max(size.z,.1)*.35);
+    const hips=joint('Hips',null,P(0,.46)),spine=joint('Spine',hips,P(0,.58)),chest=joint('Chest',spine,P(0,.68));
+    const upper=joint('UpperChest',chest,P(0,.75)),neck=joint('Neck',upper,P(0,.84)),head=joint('Head',neck,P(0,.94));
+    const tail=joint('Tail1',hips,P(0,.4,-.35));joint('Tail2',tail,P(0,.34,-.49));
+    for(const [name,side] of [['Left',1],['Right',-1]]){
+      const shoulder=joint(name+'Shoulder',upper,P(side*.14,.75,0));
+      const arm=joint(name+'UpperArm',shoulder,P(side*.29,.70,0));
+      const elbow=joint(name+'LowerArm',arm,P(side*.40,.66,0));joint(name+'Hand',elbow,P(side*.47,.64,0));
+      const leg=joint(name+'UpperLeg',hips,P(side*.09,.30,0));
+      const knee=joint(name+'LowerLeg',leg,P(side*.10,.15,0));
+      const foot=joint(name+'Foot',knee,P(side*.10,.06,.02));joint(name+'Toes',foot,P(side*.10,.04,.12));
+    }
+  }
+  const KINDS={human,animal,bird,spider,serpent,creature};
   const snap=()=>bones.map(world);
   const relist=()=>{const l=[];bones[0]?.traverse(b=>{if(b.isBone)l.push(b);});bones=l;history=[];};
   const clean=n=>{n=n.replace(/[^A-Za-z0-9_-]/g,'')||'bone';let out=n,i=2;while(bones.some(b=>b.name===out))out=n+'_'+i++;return out;};
@@ -183,8 +248,9 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     gizmo.detach();model=sel=helper=null;bones=[];history=[];bound=false;proxyBone=null;
     depthOrigin=depthTwin=depthResetOrigin=depthTwinReset=depthBefore=null;onJointSelect(null,{bound:false});syncPositionFields();
   }
-  function start(kind){
-    const m=model&&!bound?model:getPicked();
+  function start(kind,targetOverride=null){
+    const selected=targetOverride||getPicked();
+    const m=selected&&meshesOf(selected).length?selected:(model&&!bound?model:null);
     if(!m||!meshesOf(m).length){say('Tap a model to select it first.');return;}
     if(meshesOf(m).some(o=>o.isSkinnedMesh)){say('This model already has a rig. Use Inspect to see it.');return;}
     clear();model=m;type=kind;m.updateWorldMatrix(true,false);
@@ -197,6 +263,26 @@ export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view
     helper=new THREE.SkeletonHelper(bones[0]);scene.add(helper);
     refreshDisplay();say('Rig ready. Select a bone, use XYZ arrows or numeric fields, then Bind.');
   }
+  const scanButton=document.querySelector('#scanAnatomy'),scanStatus=document.querySelector('#anatomyStatus');
+  if(scanButton)scanButton.addEventListener('click',()=>{
+    const selected=getPicked(),target=selected&&meshesOf(selected).length?selected:(model&&!bound?model:null);
+    if(!target){const message='Select an unrigged 3D model first.';if(scanStatus)scanStatus.textContent=message;say(message);return;}
+    scanButton.disabled=true;if(scanStatus)scanStatus.textContent='Sampling mesh vertices and checking body proportions…';
+    try{
+      const report=scanAnatomy(target),selector=document.querySelector('#rig');
+      if(selector)selector.value=report.type;
+      start(report.type,target);
+      if(model!==target||!bones.length)throw new Error('The detected rig could not be created for this model.');
+      const sizeText=`X ${report.dimensions.x} · Y ${report.dimensions.y} · Z ${report.dimensions.z}`;
+      const summary=`${report.label} suggested (${report.confidence}% shape-match score). ${report.reason} ${report.appendages}.`;
+      if(scanStatus)scanStatus.textContent=`${summary} Size: ${sizeText}. ${report.warning}`;
+      say(`Mesh scan complete: ${report.label} starting rig created. Inspect the joints before Bind.`);
+      console.info('Model Maker anatomy scan',report);
+    }catch(error){
+      const message=error?.message||'The mesh scan failed.';
+      if(scanStatus)scanStatus.textContent=message;say('Anatomy scan: '+message);
+    }finally{scanButton.disabled=false;}
+  });
   function shown(){
     const re=PARTS[part]||PARTS.all;
     return bones.filter(b=>re.test(b.name));
