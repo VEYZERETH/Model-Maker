@@ -88,6 +88,22 @@ function buildMannequin(){const g=new THREE.Group();g.name='Practice Mannequin';
   return g;}
 function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();default:return buildCrate();}}
 
+// The selected-bone callout is a lightweight DOM label projected over the 3D viewport.
+let boneLabelsEnabled=true;
+const boneLabelWorld=new THREE.Vector3();
+function updateBoneLabelPosition(){
+  const tag=$('#boneNameTag'),bone=rig.selectedBone;
+  if(!boneLabelsEnabled||!bone){tag.classList.add('hidden');return;}
+  bone.getWorldPosition(boneLabelWorld);boneLabelWorld.project(camera);
+  if(boneLabelWorld.z < -1 || boneLabelWorld.z > 1){tag.classList.add('hidden');return;}
+  const rect=viewport.getBoundingClientRect(),w=tag.offsetWidth||176,h=tag.offsetHeight||58;
+  const px=(boneLabelWorld.x+1)*.5*rect.width,py=(1-boneLabelWorld.y)*.5*rect.height;
+  let left=px+13,top=py-h*.58;
+  if(left+w>rect.width-8)left=px-w-13;
+  left=Math.max(8,Math.min(rect.width-w-8,left));top=Math.max(42,Math.min(rect.height-h-52,top));
+  tag.style.left=`${left}px`;tag.style.top=`${top}px`;tag.classList.remove('hidden');
+}
+
 // --- Selection, transform and scene tree ---
 function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
 function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
@@ -95,7 +111,46 @@ function selectObject(object){if(object&&object.userData.rigMarker)return;const 
   refreshSceneTree();updateViewportMode();}
 function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
-function updateBoneFields(b){if(!b){$('#boneX').value='';$('#boneY').value='';$('#boneZ').value='';$('#boneList').value='';updateViewportMode();return;}$('#boneX').value=b.position.x.toFixed(4);$('#boneY').value=b.position.y.toFixed(4);$('#boneZ').value=b.position.z.toFixed(4);$('#boneList').value=b.name;updateViewportMode();}
+function boneAnatomyInfo(name){
+  const raw=String(name||'Bone');
+  const finger=raw.match(/^(Left|Right)_(Thumb|Index|Middle|Ring|Little)_(1|2|3)$/);
+  if(finger){const side=finger[1],digit=finger[2],segment=Number(finger[3]);const part=['base-side segment','middle segment','tip-side segment'][segment-1];return {title:`${side} ${digit} finger`,detail:`Finger chain ${segment} of 3 · ${part}`};}
+  const fixed={
+    Root:['Root control','Main character control · centred near the feet'],
+    Hips:['Pelvis centre','Central pelvis joint · connects torso and legs'],
+    Spine:['Spine','Lower torso · connects pelvis to chest'],
+    Chest:['Chest','Upper torso · shoulder and neck connection'],
+    Neck:['Neck','Base of the head'],
+    Head:['Head','Head control · centre of the skull']
+  };
+  if(fixed[raw])return {title:fixed[raw][0],detail:fixed[raw][1]};
+  const side=raw.startsWith('Left')?'Left':raw.startsWith('Right')?'Right':'';
+  const sideWord=side?`${side} `:'';
+  const tail=side?raw.slice(side.length):raw;
+  const body={
+    Shoulder:['shoulder joint','Shoulder socket · upper arm begins here'],
+    UpperArm:['elbow joint','End of upper arm · elbow bend'],
+    Forearm:['wrist joint','End of forearm · wrist bend'],
+    Hand:['hand base','Hand connection · between wrist and palm'],
+    Palm:['palm / finger roots','Palm centre · starting point for the fingers'],
+    Hip:['hip joint','Hip socket · upper leg begins here'],
+    Thigh:['thigh marker','Upper leg segment · between hip and knee'],
+    Knee:['knee joint','Knee bend · between thigh and shin'],
+    Shin:['lower-leg marker','Shin segment · between knee and ankle'],
+    Foot:['ankle / foot joint','Foot connection · lower leg meets foot'],
+    Toe:['toe joint','Front of the foot · toe direction']
+  };
+  if(body[tail])return {title:`${sideWord}${body[tail][0]}`,detail:body[tail][1]};
+  const readable=raw.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+  return {title:readable,detail:'Rig bone · select and move with the transform gizmo'};
+}
+function updateBoneFields(b){
+  const tag=$('#boneNameTag');
+  if(!b){$('#boneX').value='';$('#boneY').value='';$('#boneZ').value='';$('#boneList').value='';tag.classList.add('hidden');updateViewportMode();return;}
+  $('#boneX').value=b.position.x.toFixed(4);$('#boneY').value=b.position.y.toFixed(4);$('#boneZ').value=b.position.z.toFixed(4);$('#boneList').value=b.name;
+  const info=boneAnatomyInfo(b.name);$('#boneNameTitle').textContent=info.title;$('#boneNameDetail').textContent=info.detail;$('#boneNameCode').textContent=`Rig bone: ${b.name}`;
+  tag.classList.toggle('hidden',!boneLabelsEnabled);updateViewportMode();
+}
 function refreshSceneTree(){const tree=$('#sceneTree');tree.replaceChildren();if(!world.children.length){tree.innerHTML='<span class="small-muted">No objects yet.</span>';return;}for(const obj of world.children.filter(o=>!o.userData.rigBone)){const b=document.createElement('button');b.textContent=(obj===selected?'◆ ':'◇ ')+(obj.name||'Object');b.classList.toggle('selected',obj===selected);b.onclick=()=>selectObject(obj);tree.appendChild(b);}}
 transform.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value;if(!e.value){updateTransformFields();pushHistory();queueAutosave();}});
 transform.addEventListener('change',()=>{rig.updateVisuals();if(rig.selectedBone)updateBoneFields(rig.selectedBone);else updateTransformFields();});
@@ -236,6 +291,7 @@ $('#traceFingerBtn').onclick=()=>{try{setWeightPaintMode('off');rig.beginTrace({
 $('#cancelTraceBtn').onclick=()=>{rig.cancelTrace();updateViewportMode();};
 $('#autoHandsBtn').onclick=()=>{if(!rig.bones.length)return toast('Create a humanoid rig first.');const left=rig.boneByName.get('LeftPalm'),right=rig.boneByName.get('RightPalm');if(left)rig.selectBone(left);else if(right)rig.selectBone(right);toast('Both palm bones and the five starter finger chains are included in the humanoid preset. Trace any finger to refine it.');};
 $('#selectBoneBtn').onclick=()=>{const first=rig.bones.find(b=>/Palm|Hand/i.test(b.name))||rig.bones[0];if(first){rig.selectBone(first);updateBoneFields(first);$('#boneList').value=first.name;}else toast('Create a rig first.');};
+$('#boneLabelsBtn').onclick=e=>{boneLabelsEnabled=!boneLabelsEnabled;e.currentTarget.classList.toggle('active',boneLabelsEnabled);e.currentTarget.textContent=`Bone labels: ${boneLabelsEnabled?'On':'Off'}`;updateBoneFields(rig.selectedBone);};
 $('#boneList').onchange=e=>{const b=rig.selectByName(e.target.value);if(b)updateBoneFields(b);};
 $('#renameBoneBtn').onclick=()=>{try{rig.renameSelected();}catch(e){toast(e.message);}};
 $('#deleteBoneBtn').onclick=()=>{try{rig.deleteSelected();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
@@ -245,7 +301,7 @@ $('#testBendBtn').onclick=()=>{try{rig.testBend();pushHistory();queueAutosave();
 
 // Keep the rig's display aligned with the model every frame.
 let lastTime=performance.now(),frameCount=0,fpsAt=lastTime;
-function animate(now){requestAnimationFrame(animate);const delta=Math.min(animationClock.getDelta(),.05);activeMixer?.update(delta);orbit.update();rig.updateVisuals();renderer.render(scene,camera);frameCount++;if(now-fpsAt>1000){$('#fpsLabel').textContent=Math.round(frameCount*1000/(now-fpsAt))+' FPS';frameCount=0;fpsAt=now;}}
+function animate(now){requestAnimationFrame(animate);const delta=Math.min(animationClock.getDelta(),.05);activeMixer?.update(delta);orbit.update();rig.updateVisuals();updateBoneLabelPosition();renderer.render(scene,camera);frameCount++;if(now-fpsAt>1000){$('#fpsLabel').textContent=Math.round(frameCount*1000/(now-fpsAt))+' FPS';frameCount=0;fpsAt=now;}}
 requestAnimationFrame(animate);
 
 // --- Add buttons and initial project recovery ---

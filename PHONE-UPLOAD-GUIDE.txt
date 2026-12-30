@@ -2,7 +2,7 @@ MODEL MAKER STUDIO — PHONE UPLOAD GUIDE
 
 IMPORTANT: Do not upload the ZIP archive itself as though GitHub will extract it. Download it, unzip it, then upload the files from inside the folder to the ROOT of VEYZERETH/Model-Maker.
 
-1. Download Model-Maker-Studio-Full-Rebuild.zip to your phone.
+1. Download Model-Maker-Studio-Labeled-Bone-Update.zip to your phone.
 2. Use your phone's Files app to extract the ZIP.
 3. Open GitHub in your browser and open VEYZERETH/Model-Maker on the main branch.
 4. Use Add file / Upload files. Select the files from the extracted folder.

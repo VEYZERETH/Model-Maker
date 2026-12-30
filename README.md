@@ -17,7 +17,7 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 ### Rigging
 - Starting presets for humanoid, quadruped, bird, spider, serpent and simple rigs.
 - Local geometry scan that suggests a rig type. It is a shape heuristic, not semantic AI.
-- Blender-style octahedral bone segments, joint markers, X-ray display, bone list, direct bone selection, frame bone and numeric XYZ positioning.
+- Blender-style octahedral bone segments, joint markers, X-ray display, bone list, direct bone selection, frame bone and numeric XYZ positioning. Tap a joint or bone to show a viewport label with its anatomical location and exact rig-bone name; the label follows the selected bone as the view moves.
 - Automatic proximity-based skin weights, bind, rest pose, weight normalization, brush-based weight add/remove and a test bend.
 - Humanoid preset includes a palm and five starter finger chains per hand.
 - **Guided finger trace:** bind the humanoid rig, choose the hand side and finger, tap **Trace finger**, then drag one stroke from the palm/base along that finger to its tip. The app refines the three-segment chain and paints nearby vertices onto that chain. Retracing the same finger updates its existing chain rather than making duplicate bones.
@@ -43,11 +43,12 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 1. Import a character mesh or add the practice mannequin. Select the top-level model.
 2. Open **Rig**. Use **Analyze model shape** as a suggestion, then choose **Humanoid** for a person.
 3. Tap **Create / rebuild rig**. Inspect the bone dots and octahedral bone segments; move any misplaced joints before binding.
-4. Tap **Bind skin**. This creates the skinned meshes and assigns an initial proximity-based weight distribution.
-5. For a finger, choose **Left/Right** and the finger name, then tap **Trace finger**.
-6. Zoom in so the finger is clearly visible. Drag from the palm end toward the fingertip in one continuous line. The gesture line appears over the viewport while you trace.
-7. Repeat for the other fingers that need refinement. Adjust selection width if too few or too many vertices are affected. Use **Test bend**, **Rest pose** and weight painting to inspect the result.
-8. Export GLB when the rig is ready. Keep a separate `.mmproj` backup too.
+4. Tap joints to inspect their anatomical labels and exact rig names. Use the Bone list if a marker is hard to tap; the floating label follows the selected bone.
+5. Tap **Bind skin**. This creates the skinned meshes and assigns an initial proximity-based weight distribution.
+6. For a finger, choose **Left/Right** and the finger name, then tap **Trace finger**.
+7. Zoom in so the finger is clearly visible. Drag from the palm end toward the fingertip in one continuous line. The gesture line appears over the viewport while you trace.
+8. Repeat for the other fingers that need refinement. Adjust selection width if too few or too many vertices are affected. Use **Test bend**, **Rest pose** and weight painting to inspect the result.
+9. Export GLB when the rig is ready. Keep a separate `.mmproj` backup too.
 
 ## Important limitations
 

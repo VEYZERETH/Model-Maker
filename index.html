@@ -39,6 +39,12 @@
         <button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button><button data-view="perspective">Perspective</button>
       </div>
       <div id="canvasHost"></div>
+      <div id="boneNameTag" class="bone-name-tag hidden" role="status" aria-live="polite">
+        <span class="bone-name-kicker">SELECTED JOINT</span>
+        <strong id="boneNameTitle">Bone</strong>
+        <small id="boneNameDetail">Anatomical location</small>
+        <span id="boneNameCode" class="bone-name-code">Rig bone: Bone</span>
+      </div>
       <svg id="gestureOverlay" class="gesture-overlay" aria-hidden="true"><polyline id="gestureLine" points="" /></svg>
       <div id="emptyHint" class="empty-hint"><div class="empty-icon">◇</div><strong>Your workspace is ready</strong><span>Create a primitive, build a prop, or import a GLB model.</span><button id="emptyCreateBtn" class="primary-btn">Create first object</button></div>
       <div class="viewport-bottom">
@@ -110,7 +116,8 @@
           <div class="section-label section-gap">HAND / BONE UTILITIES</div>
           <div class="button-row"><button id="autoHandsBtn">Select palm bones</button><button id="selectBoneBtn">Select bone</button></div>
           <label class="field-label">Bone list<select id="boneList"><option value="">No rig yet</option></select></label>
-          <div class="button-row"><button id="renameBoneBtn">Rename</button><button id="deleteBoneBtn" class="danger-btn">Delete bone</button></div>
+          <div class="button-row"><button id="boneLabelsBtn" class="active">Bone labels: On</button><button id="renameBoneBtn">Rename</button><button id="deleteBoneBtn" class="danger-btn">Delete bone</button></div>
+          <div class="notice">Tap any gold joint marker or blue bone segment. Its anatomical name and exact rig-bone name will appear beside it in the viewport. Use the Bone list when a joint is difficult to tap.</div>
           <div class="section-label section-gap">BONE POSITION</div>
           <div class="xyz-grid"><label>X<input id="boneX" type="number" step="0.001"></label><label>Y<input id="boneY" type="number" step="0.001"></label><label>Z<input id="boneZ" type="number" step="0.001"></label></div>
           <div class="button-row"><button id="applyBonePosBtn">Apply position</button><button id="frameBoneBtn">Frame bone</button></div>

@@ -3,3 +3,11 @@
 @media(max-width:420px){.topbar{padding:0 9px}.brand{font-size:11px}.top-status{max-width:90px;overflow:hidden;white-space:nowrap}.view-actions{gap:3px}.view-btn{padding:6px 7px;font-size:9px}.viewport-top{left:8px;right:8px}.quick-grid{gap:5px}.quick-card{height:73px}.button-grid button{font-size:10px}.viewport-hint{max-width:65%;text-align:center}}
 
 .button-row button.active,.button-grid button.active{border-color:var(--accent);color:var(--accent2);background:#2a3a49}.notice{white-space:normal;overflow-wrap:anywhere}.field-label input[type=text]{width:100%}
+
+/* Selected anatomical joint label: follows the active bone in the 3D viewport. */
+.bone-name-tag{position:absolute;z-index:6;display:flex;flex-direction:column;gap:2px;max-width:min(190px,52vw);padding:8px 10px;border:1px solid #e8ad61;border-radius:10px;background:rgba(13,24,35,.96);box-shadow:0 5px 18px #0009;color:#f3f7fb;pointer-events:none;transform:translateZ(0);}
+.bone-name-tag::after{content:"";position:absolute;left:13px;bottom:-6px;width:10px;height:10px;background:#0d1823;border-right:1px solid #e8ad61;border-bottom:1px solid #e8ad61;transform:rotate(45deg);}
+.bone-name-kicker{font-size:8px;letter-spacing:.13em;font-weight:800;color:#f2b96e;}
+.bone-name-tag strong{font-size:12px;line-height:1.2;text-transform:capitalize;}
+.bone-name-tag small{font-size:9px;line-height:1.35;color:#c2d0dc;}
+.bone-name-code{font-size:8px;color:#8fa8bd;overflow-wrap:anywhere;}
