@@ -199,7 +199,7 @@ export class RigStudio {
     if(!this.model)return;this.model.updateWorldMatrix(true,true);
     for(let i=0;i<this.markers.length;i++){const bone=this.bones[i],marker=this.markers[i];if(!bone||!marker)continue;bone.getWorldPosition(marker.position);const dist=this.camera.position.distanceTo(marker.position);marker.scale.setScalar(Math.max(.65,Math.min(1.8,dist*.035)));}
     for(const segment of this.boneMeshes){const bone=segment.userData.bone,parent=bone.parent;if(!parent?.isBone)continue;const a=parent.getWorldPosition(new THREE.Vector3()),b=bone.getWorldPosition(new THREE.Vector3()),dir=b.clone().sub(a),length=dir.length();segment.position.copy(a).add(b).multiplyScalar(.5);if(length>1e-6)segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());const radius=Math.min(.035,Math.max(.008,length*.12));segment.scale.set(radius,Math.max(.001,length*.5),radius);segment.material.color.set(bone===this.selectedBone?0xffbd6f:0x65b6e8);}
-    this.helper?.update();
+    this.helper?.updateMatrixWorld(true);
   }
   clearVisuals(){
     if(this.helper){this.scene.remove(this.helper);this.helper.geometry?.dispose();this.helper.material?.dispose();this.helper=null;}
