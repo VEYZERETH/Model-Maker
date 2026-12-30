@@ -1,24 +1,31 @@
-MODEL MAKER — TRELLIS.2 STREAM FIX
+MODEL MAKER STUDIO — FULL REPLACEMENT INSTALL
 
-This small patch fixes a Gradio Server-Sent Events edge case: the final
-process_completed event can arrive without the normal blank-line terminator.
-The previous parser discarded the remaining buffer when the stream closed,
-then incorrectly reported that no result was returned.
+This is the complete replacement front end for the VEYZERETH/Model-Maker repository. It is NOT the earlier trellis.js or recovery patch.
 
-INSTALL ON YOUR PHONE
-1. Open the VEYZERETH/Model-Maker GitHub repository.
-2. Open trellis.js in the repository root.
-3. Replace the entire contents with the trellis.js file in this ZIP.
-4. Commit to main.
-5. Reopen the published Model Maker page and try one generation at 512
-   resolution, 100,000 faces, and 1K texture.
+1. Download Model-Maker-Studio-Full-Rebuild.zip.
+2. Extract the ZIP on your phone or computer.
+3. Open VEYZERETH/Model-Maker on GitHub, on the main branch.
+4. Upload the extracted files to the repository ROOT (not into a new nested folder).
+5. Replace existing files with matching names. Add any new files that do not already exist.
+6. Commit the upload. Open the GitHub Pages URL and reload the page.
 
-Do not replace app.js, rig.js, index.html, sw.js, or any other files for
-this isolated patch. Your existing Hugging Face token remains entered at
-runtime and is not included in this ZIP.
+Required runtime files:
+- index.html
+- styles.css
+- app.js
+- rig.js
+- anatomy.js
+- trellis.js
+- manifest.json
+- sw.js
+- icon.svg
+- icon-192.png
+- icon-512.png
 
-LIMITATION
-This fixes a client-side stream parsing failure. It cannot prevent the
-Hugging Face Space from stopping, running out of GPU time, or failing a
-server-side generation. If that happens, Model Maker will still report a
-failure rather than fabricate a GLB.
+The ZIP also includes README.md, FEATURES-AND-LIMITS.md, CHANGELOG.md, PHONE-UPLOAD-GUIDE.txt and this INSTALL.txt.
+
+Do not upload the ZIP itself expecting GitHub to extract it. Extract first, then upload its contents. Do not put the files inside a model-maker-rebuild subfolder.
+
+The new app does not require the old v22 helper modules; unused legacy files can be removed later after the replacement is confirmed working. See README.md for the exact list and limitations.
+
+The Three.js runtime is loaded from jsDelivr, so the published app needs internet access. TRELLIS.2 needs a separate Hugging Face token entered at runtime in the AI panel. No token is bundled or saved in source files.

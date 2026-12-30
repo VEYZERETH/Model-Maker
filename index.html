@@ -1,283 +1,181 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Model Maker</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#171c25">
-<style>
-:root{--bg:#0f1218;--panel:#171c25;--panel2:#202936;--btn:#263241;--line:#344254;--text:#e8edf5;--muted:#93a1b5;--accent:#ff9f1c}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif}
-body{display:flex;flex-direction:column;padding-bottom:64px}
-header{height:48px;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:calc(7px + env(safe-area-inset-top)) 12px 6px;background:var(--panel);font-weight:800;letter-spacing:.12em;border-bottom:1px solid var(--line);z-index:5}
-header b{color:var(--accent)}
-header .head-actions{display:flex;align-items:center;gap:5px}
-header button{padding:4px 10px;font-size:17px}
-#msg{min-height:26px;max-height:42px;overflow:hidden;padding:5px 12px;background:var(--panel);color:var(--muted);border-bottom:1px solid var(--line);line-height:1.3}
-#view{flex:1;min-height:0;width:100%;touch-action:none;position:relative}
-#view canvas{display:block;touch-action:none}
-button,label,select,input[type=password],input[type=number]{flex:none;background:var(--btn);color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-weight:600}
-button{cursor:pointer}
-button:active,label:active{transform:scale(.97)}
-button:disabled{opacity:.42;cursor:not-allowed}
-.on{background:var(--accent)!important;border-color:var(--accent)!important;color:#17120b!important}
-input[type=file]{display:none}
-input[type=color]{width:40px;height:36px;padding:2px;background:none;border:0}
-input[type=range]{accent-color:var(--accent);min-width:90px;max-width:100%}
-input[type=number]{width:82px;min-width:0;padding:8px}
-a{color:#ffbd63;text-decoration:none;font-weight:600}
-.tool-dock{position:fixed;z-index:20;left:0;right:0;bottom:0;height:64px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));display:flex;gap:4px;align-items:stretch;overflow-x:auto;overflow-y:hidden;background:#111822;border-top:1px solid var(--line);scrollbar-width:none}
-.tool-dock::-webkit-scrollbar{display:none}
-.tool-dock button{flex:1 0 64px;min-width:61px;max-width:100px;border:0;border-radius:9px;background:transparent;color:#bbc7d6;padding:5px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;letter-spacing:0}
-.tool-dock button .dock-icon{font-size:19px;line-height:1.1}
-.tool-dock button.on{background:#49351d!important;color:#ffd38d!important;outline:1px solid #9f6c2a}
-.tool-panel[hidden]{display:none!important}
-.tool-panel{position:fixed;z-index:18;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));max-height:min(47vh,420px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:11px;background:rgba(23,28,37,.98);border:1px solid #405066;border-radius:15px;box-shadow:0 12px 36px #000a;backdrop-filter:blur(12px)}
-#tr{max-height:min(58vh,520px)}
-#t3d{max-height:min(58vh,520px)}
-.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-11px;margin:-11px -11px 0;padding:10px 11px;background:#171c25;border-bottom:1px solid var(--line);z-index:2}
-.drawer-head strong{font-size:14px}
-.drawer-head button{padding:5px 10px}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.row>*{max-width:100%}
-.row .grow{flex:1}
-.small-note,.depth-help,.ai-help{color:var(--muted);font-size:11px;line-height:1.4;white-space:normal}
-#map{flex:none;width:76px;height:100px;max-height:100px}
-#map [data-part]{fill:#718198;stroke:#b3c2d5;stroke-width:1}
-#map .sel{fill:var(--accent)}
-.joint-position{display:flex;flex-wrap:wrap;gap:7px;align-items:end;padding:9px;background:#202a37;border:1px solid var(--line);border-radius:10px}
-.joint-position label{display:flex;flex-direction:column;gap:4px;background:none;border:0;padding:0;font-size:11px;color:var(--muted)}
-.joint-position input{width:74px}
-.joint-position .pos-head{width:100%;font-size:12px;color:#ffbd63;font-weight:700}
-#jointSelectedName{font-weight:700;color:#ffbd63;min-width:110px}
-.guide{background:#202a37;border:1px solid var(--line);border-radius:10px;padding:9px}
-.guide summary{cursor:pointer;font-weight:700;color:#ffbd63}
-.guide svg{display:block;width:100%;max-width:270px;height:auto;margin:9px auto;background:#18212c;border-radius:8px}
-.guide p{color:var(--muted);font-size:11px;line-height:1.45;margin:6px 0}
-#panel{position:fixed;z-index:30;inset:60px 10px auto;max-height:65vh;overflow:auto;white-space:pre-wrap;background:#171c25;border:1px solid #405066;border-radius:12px;padding:14px}
-#panel code{white-space:pre-wrap}
-#trellisStatus{white-space:normal;line-height:1.4;color:#cbd5e1}
-#hfToken{width:min(100%,420px);font-weight:400}
-@media(min-width:760px){
-  .tool-panel{left:auto;right:14px;width:min(520px,48vw);max-height:62vh;bottom:76px}
-  #tr{max-height:75vh}
-  #view{height:calc(100vh - 112px)}
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101720">
+  <meta name="description" content="Model Maker — mobile-first 3D modelling, object building and character rigging studio.">
+  <title>Model Maker Studio</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+  </script>
 </head>
 <body>
-<header>
-  <span>MODEL<b>FORGE</b></span>
-  <span class="head-actions">
-    <button id="trash" aria-label="Delete model">🗑</button>
-    <button id="pundo" aria-label="Undo">↶</button>
-    <button id="predo" aria-label="Redo">↷</button>
-    <small>v22</small>
-  </span>
-</header>
-<div id="msg">Model Maker v22. Mesh anatomy scan ready.</div>
-<div id="view"></div>
-<pre id="panel" hidden><code id="report"></code></pre>
-
-<!-- MODEL / CREATE DRAWER: all original model and import actions are retained -->
-<nav id="tc" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Model & Create</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row">
-    <label class="on">+ Add picture<input id="cut" type="file" accept="image/*"></label>
-    <label>Import GLB<input id="imp" type="file" accept=".glb"></label>
-    <button id="aid" class="on">AI depth: on</button>
-  </div>
-  <div class="row">
-    <button data-dummy="male">Male dummy</button><button data-dummy="female">Female dummy</button>
-    <button data-add="box">Box</button><button data-add="ball">Ball</button><button data-add="tube">Tube</button><button data-add="cone">Cone</button><button data-add="ring">Ring</button>
-  </div>
-  <div class="row"><label>Picture spin<input id="spin" type="file" accept="image/*"></label></div>
-  <div class="small-note">Import a GLB, create a practice mannequin, or build a model from a reference image. The AI depth option still controls your existing image-to-mesh workflow.</div>
-</nav>
-
-<!-- EDIT DRAWER: every existing edit control retained -->
-<nav id="te" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Edit & Transform</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row">
-    <button data-mode="translate" class="on">Move</button><button data-mode="rotate">Turn</button><button data-mode="scale">Size</button>
-    <input id="color" type="color" value="#6fc3b2" aria-label="Color">
-  </div>
-  <div class="row">
-    <button id="grip">Grip point</button><button id="pbase">Pivot to base</button><button id="pmid">Pivot to centre</button><button id="info">Inspect</button>
-  </div>
-  <div class="row">
-    <button id="copy">Copy</button><button id="flip">Mirror copy</button><button id="wire">Wireframe</button><button id="del">Delete</button>
-    <button id="glb">Save GLB</button><button id="stl">Save STL</button>
-  </div>
-  <div class="row">
-    <label>Back picture<input id="back" type="file" accept="image/*"></label>
-    <label>Thickness <input id="thick" type="range" min="0.1" max="2" step="0.05" value="1"></label>
-  </div>
-</nav>
-
-<!-- FINGERS -->
-<nav id="tf" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Finger controls</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row"><strong>Left</strong><button data-finger="Left:All">All</button><button data-finger="Left:Thumb">Thumb</button><button data-finger="Left:Index">Index</button><button data-finger="Left:Middle">Middle</button><button data-finger="Left:Ring">Ring</button><button data-finger="Left:Little">Little</button></div>
-  <div class="row"><strong>Right</strong><button data-finger="Right:All">All</button><button data-finger="Right:Thumb">Thumb</button><button data-finger="Right:Index">Index</button><button data-finger="Right:Middle">Middle</button><button data-finger="Right:Ring">Ring</button><button data-finger="Right:Little">Little</button></div>
-  <div class="row"><span>Curl (after Bind)</span><input id="curl" type="range" min="0" max="1.4" step="0.05" value="0"></div>
-</nav>
-
-<!-- SCULPT -->
-<nav id="ts" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Sculpt</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row"><button data-brush="puff">Puff</button><button data-brush="dent">Dent</button><button data-brush="smooth">Smooth</button></div>
-  <div class="row"><span>Brush size</span><input id="brush" type="range" min="0.05" max="0.6" step="0.01" value="0.18"><button id="sundo">Undo</button></div>
-</nav>
-
-<!-- WEIGHTS -->
-<nav id="tw" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Weight painting</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row"><button data-paint="add">Add</button><button data-paint="sub">Remove</button><button data-paint="smooth">Smooth</button><button id="wmirror" class="on">Mirror</button></div>
-  <div class="row"><button id="bend">Test bend</button><button id="wundo">Undo</button><span>Brush</span><input id="wsize" type="range" min="0.03" max="0.5" step="0.01" value="0.16"></div>
-</nav>
-
-<!-- ANIMATION -->
-<nav id="ta" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Animation</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row"><button data-preset="Idle">Idle</button><button data-preset="Walk">Walk</button><button data-preset="Wave">Wave</button><label>Import animation<input id="afile" type="file"></label></div>
-  <div class="row"><select id="clips" aria-label="Animations"></select><button id="aplay">Play</button><button id="astop">Stop</button><button id="adel">Remove</button></div>
-  <div class="small-note">The expanded game-animation library is planned for Stage 3: fists, gestures, jumps, landing, walks, runs, sword stances, attacks, blocks, parries and interactions.</div>
-</nav>
-
-<!-- PROJECT -->
-<nav id="tp" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Project & Recovery</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row"><button id="psave">Save project</button><button id="popen">Open saved</button><button id="pback">Backup to file</button><label>Open file<input id="pfile" type="file"></label><button id="pnew">New</button></div>
-  <div class="small-note">Save a project on this phone or export a backup file before major edits.</div>
-</nav>
-
-<!-- AI GENERATION: preserves current v20 API integration -->
-<nav id="t3d" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>AI 3D Generation — TRELLIS.2</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row"><label>Choose reference image<input id="trellisImage" type="file" accept="image/png,image/jpeg,image/webp"></label><span id="trellisFileName" class="ai-help">No image selected</span></div>
-  <div class="row"><input id="hfToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste Hugging Face read token (hf_…)"><button id="clearHFToken">Clear token</button></div>
-  <div class="row">
-    <label>Resolution <select id="trellisResolution"><option value="512" selected>512 — first test</option><option value="1024">1024 — more detail</option><option value="1536">1536 — highest</option></select></label>
-    <label>Faces <select id="trellisFaces"><option value="100000" selected>100,000 — lighter</option><option value="200000">200,000</option><option value="300000">300,000 — detailed</option><option value="500000">500,000 — heavy</option></select></label>
-    <label>Texture <select id="trellisTexture"><option value="1024" selected>1K</option><option value="2048">2K</option><option value="4096">4K</option></select></label>
-  </div>
-  <button id="generate3d" class="on">Generate 3D model</button>
-  <span id="trellisStatus">Upload one clear image with the whole subject visible. The generated GLB will load into this workspace.</span>
-  <span class="ai-help">Your token stays in this page's memory only. Do not commit it to GitHub. Generation uses your Hugging Face GPU allowance.</span>
-  <div class="row"><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">Hugging Face token settings</a><a href="https://huggingface.co/spaces/microsoft/TRELLIS.2" target="_blank" rel="noopener">Official TRELLIS.2 Space</a></div>
-</nav>
-
-<!-- RIG -->
-<nav id="tr" class="tool-panel" hidden>
-  <div class="drawer-head"><strong>Rigging studio</strong><button data-close-drawer>Close ✕</button></div>
-  <div class="row">
-    <svg id="map" viewBox="0 0 100 130" aria-label="Body region selector">
-      <circle cx="50" cy="16" r="13" data-part="head"/><rect x="37" y="32" width="26" height="40" rx="6" data-part="body"/>
-      <path d="M37 36H16M63 36H84" stroke="#8aa" stroke-width="7" data-part="body"/>
-      <circle cx="9" cy="36" r="9" data-part="rhand"/><circle cx="91" cy="36" r="9" data-part="lhand"/>
-      <path d="M38 74h11v40H36zM51 74h11l2 40H51z" data-part="legs"/>
-      <path d="M30 117h19v11H30zM51 117h19v11H51z" data-part="feet"/>
-    </svg>
-    <div class="row grow">
-      <button data-part="all">Whole body</button><button id="front">Front</button><button id="side">Side</button>
-      <button id="mirror" class="on">Mirror</button><button id="undo">Undo</button><button id="reset">Reset rig</button>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">M</span><span>MODEL <b>MAKER</b><small>STUDIO</small></span></div>
+    <div class="top-status"><span id="saveState" class="status-dot"></span><span id="statusText">Ready</span></div>
+    <div class="top-actions">
+      <button id="undoBtn" class="icon-btn" title="Undo">↶</button>
+      <button id="redoBtn" class="icon-btn" title="Redo">↷</button>
+      <button id="helpBtn" class="icon-btn" title="Quick guide">?</button>
     </div>
-  </div>
-  <div class="row">
-    <label>Rig type <select id="rig"><option value="">New rig…</option><option value="human">Human</option><option value="animal">Animal</option><option value="bird">Bird</option><option value="spider">Spider</option><option value="serpent">Snake</option><option value="creature">Creature</option></select></label>
-    <label>Add appendage <select id="addpart" aria-label="Add part"><option value="">Add part…</option><option value="tail">Tail</option><option value="wing">Wings</option><option value="tentacle">Tentacles</option><option value="head">Extra head</option><option value="arm">Arms</option><option value="leg">Legs</option></select></label>
-  </div>
-  <div class="row">
-    <label class="grow">Bone list <select id="tree" aria-label="Bone list"><option value="">Bone list…</option></select></label>
-    <button id="rename">Rename</button><button id="parent">Set parent</button>
-  </div>
-  <div class="guide">
-    <div class="row"><button id="scanAnatomy" class="on">Scan mesh & auto-rig</button><span class="small-note">On-device 3D anatomy scan · mesh stays on this phone</span></div>
-    <div id="anatomyStatus" class="small-note">Select an unrigged model, then scan it to suggest a humanoid, quadruped, bird, multi-limbed or serpentine starting rig.</div>
-  </div>
-  <div class="row">
-    <button id="aij">✨ AI joints (picture)</button><button id="arms">+ Arms</button><button id="joint">+ Joint</button>
-    <button id="cutj">Delete joint</button><button id="bind" class="on">Bind</button>
-    <button id="rest">Reset pose</button><button id="stop">Remove dots</button>
-  </div>
-  <div class="joint-position">
-    <div class="pos-head">Selected joint: <span id="jointSelectedName">None</span></div>
-    <label>X <input id="jointX" type="number" step="0.001" inputmode="decimal" disabled></label>
-    <label>Y <input id="jointY" type="number" step="0.001" inputmode="decimal" disabled></label>
-    <label>Z <input id="jointZ" type="number" step="0.001" inputmode="decimal" disabled></label>
-    <span class="small-note">World position. Tap a value, edit it, then press Enter or leave the field.</span>
-  </div>
-  <div class="row">
-    <label>Character depth (local Z) <input id="jointDepth" type="range" min="-100" max="100" step="1" value="0" disabled></label>
-    <button id="resetJointDepth" disabled>Reset depth</button>
-    <button id="jointXray" class="on">X-ray: ON</button>
-  </div>
-  <div class="row">
-    <label>Bone display
-      <select id="boneDisplay">
-        <option value="octahedral" selected>Blender-style octahedral</option>
-        <option value="stick">Dots + lines</option>
-        <option value="dots">Dots only</option>
-      </select>
-    </label>
-    <span class="small-note">Use the XYZ arrows on the selected joint for direct 3D movement.</span>
-  </div>
-  <div class="depth-help">Select a bone by tapping its body or choosing it from Bone List. Use the coloured XYZ gizmo for true 3D movement. The depth slider always follows the character's local Z axis, not the camera. Numeric fields allow precise placement.</div>
+  </header>
 
-  <details class="guide">
-    <summary>Rigging diagrams & quick guide</summary>
-    <p><b>Human:</b> Root/Hips → Spine → Chest → Neck → Head. Shoulder → UpperArm → LowerArm → Hand. Each finger branches from the hand. Hips → UpperLeg → LowerLeg → Foot → Toes.</p>
-    <svg viewBox="0 0 250 300" role="img" aria-label="Human skeleton rigging diagram">
-      <g stroke="#8db7dc" stroke-width="5" stroke-linecap="round" fill="none">
-        <path d="M125 34V67M125 67L125 115M125 115L125 155M125 155L92 164L70 198L65 229M125 155L158 164L180 198L185 229M125 115L92 128L55 130L25 139M125 115L158 128L195 130L225 139"/>
-        <path d="M125 155L105 210L100 260L91 275M125 155L145 210L150 260L159 275"/>
-        <path d="M25 139L17 130M25 139L14 143M225 139L233 130M225 139L236 143"/>
-      </g>
-      <g fill="#ffb43a" stroke="#fff0d0" stroke-width="1">
-        <circle cx="125" cy="24" r="12"/><circle cx="125" cy="67" r="5"/><circle cx="125" cy="115" r="6"/><circle cx="125" cy="155" r="6"/>
-        <circle cx="92" cy="164" r="5"/><circle cx="70" cy="198" r="5"/><circle cx="65" cy="229" r="5"/>
-        <circle cx="158" cy="164" r="5"/><circle cx="180" cy="198" r="5"/><circle cx="185" cy="229" r="5"/>
-        <circle cx="105" cy="210" r="5"/><circle cx="100" cy="260" r="5"/><circle cx="145" cy="210" r="5"/><circle cx="150" cy="260" r="5"/>
-      </g>
-      <g fill="#cbd5e1" font-size="9"><text x="143" y="26">Head</text><text x="137" y="70">Neck</text><text x="137" y="116">Chest</text><text x="137" y="157">Hips</text><text x="14" y="118">Arms</text><text x="16" y="247">Hands</text><text x="166" y="278">Feet</text></g>
-    </svg>
-    <p><b>Quadruped:</b> Root/pelvis → spine → chest → neck → head. Four limb chains branch from shoulder and hip regions. Add tail bones along the tail, and use toe/paw endpoints.</p>
-    <svg viewBox="0 0 280 150" role="img" aria-label="Quadruped skeleton rigging diagram">
-      <g stroke="#8db7dc" stroke-width="5" stroke-linecap="round" fill="none">
-        <path d="M38 67L88 59L140 63L188 66L226 60M38 67L18 51L8 46M88 59L78 96L75 125M116 61L110 100L106 126M184 66L177 103L174 128M210 63L220 98L226 125"/>
-      </g>
-      <g fill="#ffb43a" stroke="#fff0d0" stroke-width="1"><circle cx="38" cy="67" r="6"/><circle cx="88" cy="59" r="6"/><circle cx="140" cy="63" r="6"/><circle cx="188" cy="66" r="6"/><circle cx="226" cy="60" r="7"/><circle cx="78" cy="96" r="5"/><circle cx="110" cy="100" r="5"/><circle cx="177" cy="103" r="5"/><circle cx="220" cy="98" r="5"/></g>
-      <g fill="#cbd5e1" font-size="9"><text x="13" y="87">Tail</text><text x="102" y="44">Spine</text><text x="232" y="49">Head</text><text x="80" y="143">Leg joints</text></g>
-    </svg>
-    <p>Diagrams are placement guides, not an automatic anatomy detector. Always inspect the joints before binding.</p>
-  </details>
-</nav>
+  <main class="workspace">
+    <section id="viewport" class="viewport" aria-label="3D viewport">
+      <div class="viewport-top">
+        <div class="view-chip"><span class="live-dot"></span><span id="viewportMode">Object mode</span></div>
+        <div class="view-actions">
+          <button id="focusBtn" class="view-btn" title="Focus selected">Focus</button>
+          <button id="gridBtn" class="view-btn active" title="Toggle grid">Grid</button>
+          <button id="cameraMenuBtn" class="view-btn">View ▾</button>
+        </div>
+      </div>
+      <div id="cameraMenu" class="camera-menu hidden">
+        <button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button><button data-view="perspective">Perspective</button>
+      </div>
+      <div id="canvasHost"></div>
+      <svg id="gestureOverlay" class="gesture-overlay" aria-hidden="true"><polyline id="gestureLine" points="" /></svg>
+      <div id="emptyHint" class="empty-hint"><div class="empty-icon">◇</div><strong>Your workspace is ready</strong><span>Create a primitive, build a prop, or import a GLB model.</span><button id="emptyCreateBtn" class="primary-btn">Create first object</button></div>
+      <div class="viewport-bottom">
+        <div class="axis-cube"><span>X</span><span>Y</span><span>Z</span></div>
+        <div class="viewport-hint" id="viewportHint">Drag to orbit · Pinch to zoom · Tap an object to select</div>
+        <div class="fps-pill" id="fpsLabel">3D</div>
+      </div>
+    </section>
 
-<!-- Compact bottom navigation: drawer buttons, not a permanent toolbar -->
-<nav id="tool-dock" class="tool-dock" aria-label="Main tools">
-  <button data-tab="tc"><span class="dock-icon">◫</span><span>Model</span></button>
-  <button data-tab="te"><span class="dock-icon">↔</span><span>Edit</span></button>
-  <button data-tab="tr"><span class="dock-icon">◇</span><span>Rig</span></button>
-  <button data-tab="tf"><span class="dock-icon">✋</span><span>Hands</span></button>
-  <button data-tab="ts"><span class="dock-icon">✦</span><span>Sculpt</span></button>
-  <button data-tab="tw"><span class="dock-icon">◉</span><span>Weights</span></button>
-  <button data-tab="ta"><span class="dock-icon">▶</span><span>Animate</span></button>
-  <button data-tab="tp"><span class="dock-icon">▣</span><span>Project</span></button>
-  <button data-tab="t3d"><span class="dock-icon">✧</span><span>AI 3D</span></button>
-</nav>
+    <aside id="inspector" class="inspector">
+      <div class="panel-heading"><div><strong id="panelTitle">Create</strong><small id="panelSubtitle">Build something from the ground up</small></div><button id="closePanelBtn" class="close-panel" title="Close panel">×</button></div>
+      <div id="panelScroll" class="panel-scroll">
+        <section class="panel-section" data-panel="create">
+          <div class="section-label">QUICK START</div>
+          <div class="quick-grid">
+            <button class="quick-card" data-kit="table"><span>▤</span><b>Table</b><small>Prop kit</small></button>
+            <button class="quick-card" data-kit="chair"><span>▥</span><b>Chair</b><small>Prop kit</small></button>
+            <button class="quick-card" data-kit="crate"><span>▧</span><b>Crate</b><small>Prop kit</small></button>
+            <button class="quick-card" data-kit="barrel"><span>◉</span><b>Barrel</b><small>Prop kit</small></button>
+            <button class="quick-card" data-kit="sword"><span>⚔</span><b>Sword</b><small>Prop kit</small></button>
+            <button class="quick-card" data-kit="mannequin"><span>♙</span><b>Mannequin</b><small>Rig practice</small></button>
+          </div>
+          <div class="section-label section-gap">PRIMITIVES</div>
+          <div class="button-grid">
+            <button data-primitive="box">Cube</button><button data-primitive="sphere">Sphere</button><button data-primitive="cylinder">Cylinder</button><button data-primitive="cone">Cone</button><button data-primitive="torus">Torus</button><button data-primitive="capsule">Capsule</button><button data-primitive="plane">Plane</button><button data-primitive="rounded">Rounded box</button><button data-primitive="gear">Gear</button><button data-primitive="pipe">Pipe</button><button data-primitive="rock">Rock</button><button data-primitive="stairs">Stairs</button><button data-primitive="icosphere">Icosphere</button><button data-primitive="knot">Torus knot</button>
+          </div>
+          <div class="section-label section-gap">IMPORT</div>
+          <div class="button-row"><label class="file-btn">Import 3D model<input id="importModel" type="file" accept=".glb,.gltf,.obj,.stl"></label><button id="addReference">Reference image</button></div>
+          <p class="help-text">Start with primitives and prop kits, then combine, scale, rotate and colour each part. GLB files are recommended; OBJ and STL are also supported. Imported meshes can be inspected and rigged here too.</p>
+        </section>
 
-<script>
-addEventListener('error',e=>{const msg=document.getElementById('msg');if(msg)msg.textContent='App error: '+(e.message||'a file failed to load');},true);
-document.querySelectorAll('[data-close-drawer]').forEach(button=>button.addEventListener('click',()=>{
-  const panel=button.closest('.tool-panel');if(panel)panel.hidden=true;
-  document.querySelectorAll('#tool-dock [data-tab]').forEach(item=>item.classList.remove('on'));
-}));
-</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type="module" src="app.js"></script>
+        <section class="panel-section hidden" data-panel="object">
+          <div class="section-label">SELECTION</div>
+          <div class="selected-card"><span class="selected-icon">◇</span><div><b id="selectedName">Nothing selected</b><small id="selectedType">Tap an object in the viewport</small></div></div>
+          <label class="field-label">Object name<input id="objectName" type="text" placeholder="Object name"></label>
+          <div class="section-label section-gap">TRANSFORM</div>
+          <div class="segmented" id="transformModes"><button data-mode="translate" class="selected">Move</button><button data-mode="rotate">Rotate</button><button data-mode="scale">Scale</button></div>
+          <div class="xyz-grid">
+            <label>X<input id="posX" type="number" step="0.01"></label><label>Y<input id="posY" type="number" step="0.01"></label><label>Z<input id="posZ" type="number" step="0.01"></label>
+          </div>
+          <div class="xyz-grid"><label>Width<input id="sizeX" type="number" step="0.01" min="0.001"></label><label>Height<input id="sizeY" type="number" step="0.01" min="0.001"></label><label>Depth<input id="sizeZ" type="number" step="0.01" min="0.001"></label></div>
+          <div class="button-row"><button id="duplicateBtn">Duplicate</button><button id="mirrorBtn">Mirror copy</button><button id="separateBtn">Separate parts</button><button id="deleteBtn" class="danger-btn">Delete</button></div>
+          <div class="section-label section-gap">MESH QUALITY</div>
+          <div class="button-row"><button id="smoothBtn">Smooth shading</button><button id="subdivideBtn">Subdivide mesh</button><button id="wireBtn">Wireframe</button><button id="focusObjectBtn">Frame object</button></div>
+          <div class="button-row"><button id="inspectBtn">Inspect mesh</button><button id="textureBtn">Apply image texture</button><input id="textureFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+          <div id="meshStats" class="notice">Select a model and inspect it to see mesh details.</div>
+          <div class="section-label section-gap">SCULPT</div>
+          <div class="segmented" id="sculptModes"><button data-sculpt="off" class="selected">Select</button><button data-sculpt="push">Push</button><button data-sculpt="pull">Pull</button><button data-sculpt="smooth">Smooth</button></div>
+          <label class="range-label">Brush radius <input id="sculptRadius" type="range" min="0.03" max="0.8" step="0.01" value="0.18"></label>
+          <p class="help-text">Subdivide once to add geometry for detail and bending before rigging. This increases memory use. Sculpting changes editable mesh geometry; duplicate important objects first.</p>
+        </section>
+
+        <section class="panel-section hidden" data-panel="rig">
+          <div class="rig-intro"><div class="rig-illustration">✣</div><div><b>Rigging studio</b><p>Build a skeleton, bind the mesh, then refine hands without placing every finger joint by hand.</p></div></div>
+          <div class="section-label">STEP 1 · ANALYZE & BUILD SKELETON</div>
+          <div class="button-row"><button id="scanAnatomyBtn">Analyze model shape</button></div><div id="anatomyStatus" class="notice">Shape scan runs locally on this device. It suggests a starting rig; always inspect the bones before binding.</div>
+          <label class="field-label">Rig preset<select id="rigPreset"><option value="human">Humanoid — full body + fingers</option><option value="quadruped">Quadruped — four legs + tail</option><option value="bird">Bird — wings + legs</option><option value="spider">Spider — eight legs</option><option value="serpent">Serpent — spine chain</option><option value="simple">Simple — root + spine</option></select></label>
+          <div class="button-row"><button id="autoRigBtn" class="primary-btn">Create / rebuild rig</button><button id="bindBtn">Bind skin</button></div>
+          <div class="button-row"><button id="resetRigBtn">Reset rig</button><button id="restPoseBtn">Rest pose</button><button id="rigXrayBtn" class="active">X-ray</button></div>
+          <div class="section-label section-gap">STEP 2 · EASY HAND RIGGING</div>
+          <div class="hand-workflow">
+            <div class="workflow-step"><span>1</span><div><b>Choose the hand and finger</b><small>Pick the side and finger you are tracing.</small></div></div>
+            <div class="hand-controls"><label>Side<select id="handSide"><option value="Left">Left hand</option><option value="Right">Right hand</option></select></label><label>Finger<select id="fingerName"><option>Thumb</option><option>Index</option><option>Middle</option><option>Ring</option><option>Little</option></select></label></div>
+            <div class="workflow-step"><span>2</span><div><b>Drag from finger base to tip</b><small>Trace along the finger in the viewport. One stroke creates the full finger chain.</small></div></div>
+            <label class="range-label">Selection width <input id="fingerWidth" type="range" min="8" max="42" step="1" value="20"><output id="fingerWidthOut">20 px</output></label>
+            <div class="button-row"><button id="traceFingerBtn" class="primary-btn">Trace finger</button><button id="cancelTraceBtn">Cancel</button></div>
+            <div class="tip-box">You no longer need to tap MCP, PIP, DIP and fingertip joints one by one. Trace one line from the palm end toward the fingertip; Model Maker places a chain and assigns nearby vertices to it.</div>
+          </div>
+          <div class="section-label section-gap">HAND / BONE UTILITIES</div>
+          <div class="button-row"><button id="autoHandsBtn">Select palm bones</button><button id="selectBoneBtn">Select bone</button></div>
+          <label class="field-label">Bone list<select id="boneList"><option value="">No rig yet</option></select></label>
+          <div class="button-row"><button id="renameBoneBtn">Rename</button><button id="deleteBoneBtn" class="danger-btn">Delete bone</button></div>
+          <div class="section-label section-gap">BONE POSITION</div>
+          <div class="xyz-grid"><label>X<input id="boneX" type="number" step="0.001"></label><label>Y<input id="boneY" type="number" step="0.001"></label><label>Z<input id="boneZ" type="number" step="0.001"></label></div>
+          <div class="button-row"><button id="applyBonePosBtn">Apply position</button><button id="frameBoneBtn">Frame bone</button></div>
+          <div class="section-label section-gap">SKIN WEIGHTS</div>
+          <div class="button-row"><button id="normalizeWeightsBtn">Normalize weights</button><button id="testBendBtn">Test bend</button></div>
+          <div class="button-row"><button id="weightAddBtn">Weight paint +</button><button id="weightEraseBtn">Weight paint −</button><button id="weightOffBtn">Stop paint</button></div>
+          <label class="range-label">Weight brush <input id="weightRadius" type="range" min="0.03" max="0.55" step="0.01" value="0.16"><output id="weightRadiusOut">0.16</output></label>
+          <div class="section-label section-gap">POSE & ANIMATION</div>
+          <div class="button-row"><button data-pose="Idle">Idle</button><button data-pose="Walk">Walk</button><button data-pose="Wave">Wave</button><button id="stopAnimationBtn">Stop</button></div>
+          <label class="field-label">Imported animation<select id="importedAnimation"><option value="">No imported clips</option></select></label>
+          <button id="playImportedAnimationBtn">Play selected clip</button>
+          <p class="help-text">Automatic rigging is a starting estimate. Imported characters with unusual proportions, overlapping limbs or stylised hands may need small corrections. Save a project copy before binding a production character.</p>
+          <div id="rigStatus" class="notice">Select a model, then create a rig.</div>
+        </section>
+
+        <section class="panel-section hidden" data-panel="material">
+          <div class="section-label">MATERIAL</div>
+          <label class="field-label">Base colour<input id="matColor" type="color" value="#9bb7c9"></label>
+          <label class="range-label">Roughness <input id="roughness" type="range" min="0" max="1" step="0.01" value="0.55"><output id="roughOut">0.55</output></label>
+          <label class="range-label">Metalness <input id="metalness" type="range" min="0" max="1" step="0.01" value="0.05"><output id="metalOut">0.05</output></label>
+          <div class="button-row"><button id="applyMaterialBtn" class="primary-btn">Apply material</button><button id="randomMaterialBtn">Random colour</button></div>
+          <div class="section-label section-gap">STUDIO LIGHTING</div>
+          <div class="button-grid"><button data-light="soft">Soft studio</button><button data-light="dramatic">Dramatic</button><button data-light="bright">Bright</button><button data-light="neutral">Neutral</button></div>
+          <p class="help-text">Materials are designed for GLB export. For best results, use PBR materials and inspect the model under more than one lighting setup.</p>
+        </section>
+
+        <section class="panel-section hidden" data-panel="ai">
+          <div class="ai-header"><span>AI</span><div><b>Image → 3D</b><small>TRELLIS.2 · Hugging Face</small></div></div>
+          <label class="file-btn full">Choose a reference image<input id="aiImage" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <div id="aiFileName" class="small-muted">No image selected</div>
+          <label class="field-label">Hugging Face read token<input id="hfToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="hf_…"></label>
+          <div class="button-row"><button id="clearTokenBtn">Clear token</button><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">Token settings ↗</a></div>
+          <div class="field-pair"><label>Resolution<select id="aiResolution"><option value="512">512 · faster</option><option value="1024">1024 · detailed</option><option value="1536">1536 · highest</option></select></label><label>Faces<select id="aiFaces"><option value="100000">100k · light</option><option value="200000">200k</option><option value="300000">300k</option><option value="500000">500k · heavy</option></select></label></div>
+          <label class="field-label">Texture size<select id="aiTexture"><option value="1024">1K</option><option value="2048">2K</option><option value="4096">4K</option></select></label>
+          <button id="generateAiBtn" class="primary-btn full">Generate 3D object</button>
+          <div id="aiProgress" class="notice">Use a clear, well-lit image of one object. Simple props and isolated objects are usually easier to reconstruct than complex scenes or people.</div>
+          <p class="help-text">TRELLIS.2 runs on Hugging Face's remote GPU service. Availability, queue time, GPU allowance and output quality depend on that service. The app cannot guarantee every generation will complete.</p>
+        </section>
+
+        <section class="panel-section hidden" data-panel="project">
+          <div class="section-label">PROJECT SAFETY</div>
+          <div class="project-card"><b>Local autosave</b><span id="autosaveInfo">Autosave is ready on this device.</span></div>
+          <div class="button-row"><button id="saveProjectBtn" class="primary-btn">Save now</button><button id="newProjectBtn" class="danger-btn">New project</button></div>
+          <div class="section-label section-gap">BACKUP & EXPORT</div>
+          <div class="button-grid"><button id="backupBtn">Project backup</button><button id="openBackupBtn">Open backup</button><button id="exportGlbBtn">Export GLB</button><button id="exportStlBtn">Export STL</button><button id="exportObjBtn">Export OBJ</button></div>
+          <input id="backupFile" type="file" accept=".json,.mmproj" hidden>
+          <div class="section-label section-gap">SCENE OBJECTS</div>
+          <div id="sceneTree" class="scene-tree"><span class="small-muted">No objects yet.</span></div>
+          <p class="help-text">Export a backup before major rigging changes. Autosave is local to this browser and is not a substitute for a downloaded backup.</p>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Workspace tools">
+    <button data-open-panel="create" class="active"><span>＋</span><small>Create</small></button>
+    <button data-open-panel="object"><span>⌖</span><small>Object</small></button>
+    <button data-open-panel="rig"><span>♧</span><small>Rig</small></button>
+    <button data-open-panel="material"><span>◒</span><small>Material</small></button>
+    <button data-open-panel="ai"><span>✧</span><small>AI 3D</small></button>
+    <button data-open-panel="project"><span>▣</span><small>Project</small></button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="helpDialog" class="help-dialog"><div class="dialog-head"><b>Model Maker quick guide</b><button id="closeHelpBtn">×</button></div><div class="dialog-body"><p><b>Build:</b> add primitives or choose a prop kit. Select parts in the viewport and use Move, Rotate and Scale.</p><p><b>Rig:</b> select a character, create a starting skeleton, then bind the skin. For fingers, choose side + finger, tap Trace finger, then drag from the base toward the tip.</p><p><b>Save:</b> autosave is stored locally. Download a project backup regularly, especially before binding or rebuilding a rig.</p><p><b>Export:</b> GLB preserves meshes, materials and skinning. STL and OBJ export static geometry only. Download a project backup before major rigging changes.</p><p><b>Performance:</b> on older phones, keep mesh density moderate and use 512 / 100k faces for initial AI tests.</p></div></dialog>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

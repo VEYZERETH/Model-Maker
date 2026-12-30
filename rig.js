@@ -1,274 +1,265 @@
 import * as THREE from 'three';
-import {fitHuman} from './fit.js';
-import {scanAnatomy} from './anatomy.js';
 
-const PARTS={
-  all:/./,head:/Neck|Head/,body:/Hips|Spine|Chest|Neck|Shoulder|Arm|Hand$/,
-  lhand:/^Left(Hand|Thumb|Index|Middle|Ring|Little)/,
-  rhand:/^Right(Hand|Thumb|Index|Middle|Ring|Little)/,
-  legs:/Hips|Leg|Foot/,feet:/Foot|Toes/
-};
-const FINGERS=['Thumb','Index','Middle','Ring','Little'];
-const STEPS=['MCP · finger base','PIP · middle knuckle','DIP · last knuckle','TIP · fingertip'];
-const meshesOf=o=>{const a=[];o?.traverse(x=>{if(x.isMesh)a.push(x);});return a;};
-function pointsOf(o,max=32000){
-  o.updateWorldMatrix(true,true);const out=[],v=new THREE.Vector3(),meshes=meshesOf(o);
-  const total=meshes.reduce((n,m)=>n+(m.geometry.attributes.position?.count||0),0),stride=Math.max(1,Math.ceil(total/max));
-  for(const m of meshes){const a=m.geometry.attributes.position;if(!a)continue;for(let i=0;i<a.count;i+=stride){v.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld);out.push([v.x,v.y,v.z]);if(out.length>=max)break;}if(out.length>=max)break;}
-  return out;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function pointSegmentDistance(p,a,b,outPoint){
+  const ab=b.clone().sub(a),den=ab.lengthSq();
+  const t=den?clamp(p.clone().sub(a).dot(ab)/den,0,1):0;
+  const q=a.clone().addScaledVector(ab,t);if(outPoint)outPoint.copy(q);
+  return p.distanceTo(q);
 }
-function octahedralGeometry(){
-  // Wider octahedral profile makes bones much easier to tap on a phone.
-  const p=[0,0,0,.34,.5,0,0,.5,.34,-.34,.5,0,0,.5,-.34,0,1,0],idx=[0,1,2,0,2,3,0,3,4,0,4,1,5,2,1,5,3,2,5,4,3,5,1,4];
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;
-}
+function lerpPoint(a,b,t){return a.clone().lerp(b,t);}
 
-export function setupRig({scene,parts,gizmo,say,getPicked,pick,camera,orbit,view,clips=null,onJointSelect=()=>{}}){
-  let model=null,bones=[],helper=null,sel=null,bound=false,type='',part='all',mirror=true,history=[],box,size,mid,armature=null,drag=null;
-  let xray=true,display='octahedral',depthOrigin=null,depthTwin=null,depthResetOrigin=null,depthTwinReset=null,depthBefore=null,depthChanged=false;
-  let proxyDragging=false,proxyBefore=null,proxyStart=null,proxyTwinStart=null,proxyBone=null,armatureControl=false;
-  let marking=false,markSide='Left',markFinger='Index',markPoints=[],handMarks=new Map(),pending=null,chosen=/^(Left|Right)(Thumb|Index|Middle|Ring|Little)/;
-  const dots=new THREE.Group(),boneShapes=new THREE.Group(),proxy=new THREE.Object3D(),landmarkGroup=new THREE.Group();
-  dots.name='RigJointPickTargets';boneShapes.name='OctahedralBones';proxy.name='JointMoveProxy';landmarkGroup.name='HandLandmarkMarkers';
-  scene.add(dots,boneShapes,proxy,landmarkGroup);
-  const geo=new THREE.SphereGeometry(.018,10,8),octGeo=octahedralGeometry(),markGeo=new THREE.SphereGeometry(.012,10,8);
-  const plain=new THREE.MeshBasicMaterial({color:'#ffb43a',depthTest:false,depthWrite:false});
-  const lit=new THREE.MeshBasicMaterial({color:'#fff4dc',depthTest:false,depthWrite:false});
-  const bonePlain=new THREE.MeshStandardMaterial({color:'#d69a43',roughness:.48,metalness:.12,side:THREE.DoubleSide,depthTest:false,depthWrite:false});
-  const boneLit=new THREE.MeshStandardMaterial({color:'#fff0c7',emissive:'#9b5915',emissiveIntensity:.35,roughness:.38,side:THREE.DoubleSide,depthTest:false,depthWrite:false});
-  const markerMat=new THREE.MeshBasicMaterial({color:'#36e0c2',depthTest:false,depthWrite:false});
-  const boneVisuals=new Map(),dotByBone=new Map(),ray=new THREE.Raycaster(),plane=new THREE.Plane(),hit=new THREE.Vector3();
-  const world=b=>b.getWorldPosition(new THREE.Vector3());
-  const worldEnd=b=>b?.userData?.rigEndLocal?b.localToWorld(b.userData.rigEndLocal.clone()):null;
-  const safeSize=()=>Math.max(size?.x||0,size?.y||0,size?.z||0,.001);
-  const at=([x,y],z=0)=>new THREE.Vector3(mid.x+x*size.x,box.min.y+y*size.y,mid.z+z);
-  const twinOf=b=>{if(!b||!mirror)return null;const n=b.name.replace(/^(Left|Right)/,m=>m==='Left'?'Right':'Left');return n!==b.name?bones.find(q=>q!==b&&q.name===n)||null:null;};
-  const refreshFields=()=>{
-    const name=document.querySelector('#jointSelectedName'),fields={x:document.querySelector('#jointX'),y:document.querySelector('#jointY'),z:document.querySelector('#jointZ')};
-    if(name)name.textContent=sel?sel.name:'None';
-    if(sel){const p=world(sel);for(const axis of ['x','y','z'])if(fields[axis])fields[axis].value=p[axis].toFixed(4);}else for(const input of Object.values(fields))if(input)input.value='';
-    const disabled=!sel||bound;for(const input of Object.values(fields))if(input)input.disabled=disabled;
-    const slider=document.querySelector('#jointDepth'),reset=document.querySelector('#resetJointDepth');if(slider)slider.disabled=disabled;if(reset)reset.disabled=disabled;
-  };
-  function getLocalAxis(axis){const q=new THREE.Quaternion();if(model)model.getWorldQuaternion(q);else q.identity();const v=axis==='x'?new THREE.Vector3(1,0,0):axis==='y'?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);return v.applyQuaternion(q).normalize();}
-  function record(){history.push(snap());if(history.length>50)history.shift();}
-  const snap=()=>bones.map(world);
-  function move(b,pos){
-    if(!b?.parent)return;const kids=b.children.filter(c=>c.isBone),keep=kids.map(world),endKeep=worldEnd(b);
-    b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(pos.clone()));b.updateWorldMatrix(true,false);
-    kids.forEach((c,i)=>{c.position.copy(b.worldToLocal(keep[i]));c.updateWorldMatrix(false,true);});if(endKeep)b.userData.rigEndLocal=b.worldToLocal(endKeep);
+export class RigStudio {
+  constructor({THREE:THREEArg=THREE,scene,root,camera,renderer,controls,transform,onStatus=()=>{},onModelChanged=()=>{},onBoneChanged=()=>{}}={}){
+    this.THREE=THREEArg;this.scene=scene;this.root=root;this.camera=camera;this.renderer=renderer;this.controls=controls;this.transform=transform;
+    this.onStatus=onStatus;this.onModelChanged=onModelChanged;this.onBoneChanged=onBoneChanged;
+    this.model=null;this.backup=null;this.backups=new WeakMap();this.bones=[];this.boneByName=new Map();this.boneIndex=new Map();this.skeleton=null;this.bindRootMatrix=null;this.boundMeshes=[];this.helper=null;this.display=new THREE.Group();this.display.name='Rig_Controls';scene.add(this.display);
+    this.markers=[];this.boneMeshes=[];this.selectedBone=null;this.tracing=false;this.stroke=[];this.strokePointer=null;this.strokeWidth=20;this.pendingSide='Left';this.pendingFinger='Index';this.rigPreset='human';this.originalBonePoses=new Map();this.xray=true;this.bound=false;this.externalSkin=false;this.testPose=null;
   }
-  function setDisplay(mode){display=['octahedral','stick','dots'].includes(mode)?mode:'octahedral';refreshDisplay();}
-  function refreshDisplay(){
-    const picker=document.querySelector('#boneDisplay');if(picker&&picker.value!==display)picker.value=display;
-    for(const d of dots.children)d.visible=display==='dots';for(const m of boneShapes.children)m.visible=display==='octahedral';if(helper)helper.visible=display==='stick';
+  setModel(model){
+    if(this.model===model)return;
+    if(this.model&&this.backup)this.backups.set(this.model,this.backup);
+    this.clearVisuals();this.model=model;this.backup=model?this.backups.get(model)||null:null;this.bones=[];this.boneByName.clear();this.boneIndex.clear();this.skeleton=null;this.bindRootMatrix=null;this.boundMeshes=[];this.bound=false;this.externalSkin=false;this.selectedBone=null;this.tracing=false;this.stroke=[];this.transform?.detach();this.onBoneChanged(null);
+    if(!model)return;
+    model.updateWorldMatrix(true,true);
+    const discoveredBones=[],skinned=[];
+    model.traverse(o=>{if(o.isBone&&(o.userData?.rigBone||o.parent?.isBone||o.parent===model))discoveredBones.push(o);if(o.isSkinnedMesh&&o.skeleton)skinned.push(o);});
+    if(skinned.length){
+      this.skeleton=skinned[0].skeleton;
+      const bindData=model.userData?.modelMakerBindRootMatrix;this.bindRootMatrix=Array.isArray(bindData)&&bindData.length===16?new THREE.Matrix4().fromArray(bindData):model.matrixWorld.clone();
+      this.bones=[...this.skeleton.bones];
+      this.boundMeshes=skinned;
+      this.bound=true;
+      this.externalSkin=!model.userData?.modelMakerRigPreset&&skinned.some(o=>!o.userData?.modelMakerSkinned);
+      this.rigPreset=model.userData?.modelMakerRigPreset||'human';
+    }else if(discoveredBones.length){this.bones=discoveredBones;this.bound=false;}
+    if(this.bones.length){
+      this.boneByName=new Map(this.bones.map(b=>[b.name,b]));this.indexBones();
+      this.originalBonePoses.clear();
+      for(const b of this.bones){const r=b.userData?.rigRest;this.originalBonePoses.set(b,r?{position:new THREE.Vector3(...r.position),quaternion:new THREE.Quaternion(...r.quaternion),scale:new THREE.Vector3(...r.scale)}:{position:b.position.clone(),quaternion:b.quaternion.clone(),scale:b.scale.clone()});}
+      this.createVisuals();this.refreshBoneList();
+      this.say(this.bound?'Existing skin and rig restored from this project.':'Existing rig restored from this project. Bind when its placement is ready.');
+    }else this.refreshBoneList();
   }
-  function addBoneVisual(b){const d=new THREE.Mesh(geo,plain);d.userData.bone=b;d.renderOrder=10;dots.add(d);dotByBone.set(b,d);const s=new THREE.Mesh(octGeo,bonePlain);s.userData.bone=b;s.renderOrder=8;boneShapes.add(s);boneVisuals.set(b,s);}
-  function joint(name,parent,pos){
-    const b=new THREE.Bone();b.name=name;
-    if(parent){parent.updateWorldMatrix(true,false);b.position.copy(parent.worldToLocal(pos.clone()));parent.add(b);}
-    else if(armature){armature.updateWorldMatrix(true,false);b.position.copy(armature.worldToLocal(pos.clone()));armature.add(b);}
-    else{b.position.copy(pos);scene.add(b);}
-    bones.push(b);addBoneVisual(b);return b;
-  }
-  function syncProxy(){
-    if(!sel||bound){gizmo.detach();proxyBone=null;return;}
-    proxyBone=sel;proxy.position.copy(world(sel));model?.getWorldQuaternion(proxy.quaternion);proxy.scale.set(1,1,1);proxy.updateMatrixWorld(true);
-    gizmo.setMode('translate');gizmo.setSpace('local');gizmo.setSize(.9);gizmo.attach(proxy);
-  }
-  function selectBone(b){
-    sel=b;depthOrigin=b?world(b):null;depthResetOrigin=b?world(b):null;const t=twinOf(b);depthTwin=t?{bone:t,pos:world(t)}:null;depthTwinReset=t?{bone:t,pos:world(t)}:null;depthBefore=null;depthChanged=false;
-    if(!b){depthOrigin=depthTwin=depthResetOrigin=depthTwinReset=null;}
-    if(b&&!bound){armatureControl=false;syncProxy();}else if(b&&bound){proxyBone=null;gizmo.setMode('rotate');gizmo.attach(b);}else{proxyBone=null;gizmo.detach();}
-    onJointSelect(b,{bound});refreshFields();return b;
-  }
-  function human(){const by={};for(const j of fitHuman(pointsOf(model)))by[j.name]=joint(j.name,by[j.parent]||null,new THREE.Vector3(...j.p));}
-  function animal(){
-    const alongX=size.x>=size.z,longAxis=alongX?getLocalAxis('x'):getLocalAxis('z'),sideAxis=alongX?getLocalAxis('z'):getLocalAxis('x'),up=getLocalAxis('y');if(model.userData.faceLeft)longAxis.negate();
-    const length=Math.max(size.x,size.z)*.46,wide=Math.max(.08,Math.min(size.x,size.z)*.34),P=(l,y,w=0)=>mid.clone().addScaledVector(longAxis,l*length).addScaledVector(up,(y-.5)*size.y).addScaledVector(sideAxis,w*wide);
-    const hips=joint('Hips',null,P(-.13,.49)),spine=joint('Spine',hips,P(-.02,.52)),chest=joint('Chest',spine,P(.14,.54)),neck=joint('Neck',chest,P(.31,.59));joint('Head',neck,P(.43,.62));const t=joint('Tail1',hips,P(-.31,.51));joint('Tail2',t,P(-.48,.47));
-    for(const [front,k] of [[false,-.25],[true,.20]])for(const [side,label] of [[-1,'Right'],[1,'Left']]){const root=joint((front?'Front':'Rear')+label+'Hip',front?chest:hips,P(k,.47,side*.2)),knee=joint((front?'Front':'Rear')+label+'Knee',root,P(k+(front?-.015:.055),.25,side*.28)),ankle=joint((front?'Front':'Rear')+label+'Ankle',knee,P(k+(front?-.015:.055),.075,side*.29));joint((front?'Front':'Rear')+label+'Paw',ankle,P(k+(front?.045:.105),.045,side*.30));}
-  }
-  function bird(){
-    const wingsX=size.x>=size.z,wingAxis=wingsX?getLocalAxis('x'):getLocalAxis('z'),bodyAxis=wingsX?getLocalAxis('z'):getLocalAxis('x'),up=getLocalAxis('y'),span=Math.max(size.x,size.z)*.47,body=Math.max(.08,Math.min(size.x,size.z)*.36),P=(b,y,w=0)=>mid.clone().addScaledVector(bodyAxis,b*body).addScaledVector(up,(y-.5)*size.y).addScaledVector(wingAxis,w*span);
-    const hips=joint('Hips',null,P(-.12,.43)),spine=joint('Spine',hips,P(0,.52)),chest=joint('Chest',spine,P(.16,.58)),neck=joint('Neck',chest,P(.34,.72));joint('Head',neck,P(.43,.89));const t=joint('Tail1',hips,P(-.28,.38));joint('Tail2',t,P(-.45,.34));
-    for(const [name,sign] of [['Left',1],['Right',-1]]){let p=chest;[.14,.30,.43,.49].forEach((w,i)=>p=joint(name+'Wing'+(i+1),p,P(.10+i*.025,.60,sign*w)));const l=joint(name+'Leg',hips,P(0,.24,sign*.10)),f=joint(name+'Foot',l,P(.03,.055,sign*.12));joint(name+'Talons',f,P(.08,.025,sign*.12));}
-  }
-  function spider(){
-    const x=getLocalAxis('x'),z=getLocalAxis('z'),up=getLocalAxis('y'),span=Math.max(size.x,size.z)*.44,hips=joint('Hips',null,mid.clone().addScaledVector(up,-size.y*.02)),chest=joint('Chest',hips,mid.clone().addScaledVector(up,size.y*.10));joint('Head',chest,mid.clone().addScaledVector(up,size.y*.22));
-    for(const [label,axis,sign] of [['Left',x,1],['Right',x,-1],['Front',z,1],['Rear',z,-1]]){const cross=axis===x?z:x;for(let i=0;i<2;i++){const offset=(i===0?-.12:.12)*span,rp=mid.clone().addScaledVector(up,-size.y*.01).addScaledVector(axis,sign*span*.08).addScaledVector(cross,offset),root=joint(label+'Leg'+(i+1)+'Base',chest,rp),kp=rp.clone().addScaledVector(axis,sign*span*.30).addScaledVector(up,-size.y*.08),k=joint(label+'Leg'+(i+1)+'Knee',root,kp),ap=kp.clone().addScaledVector(axis,sign*span*.27).addScaledVector(up,-size.y*.13),a=joint(label+'Leg'+(i+1)+'Ankle',k,ap);joint(label+'Leg'+(i+1)+'Foot',a,ap.clone().addScaledVector(axis,sign*span*.10));}}
-  }
-  function serpent(){const alongX=size.x>=size.z,axis=alongX?getLocalAxis('x'):getLocalAxis('z'),side=alongX?getLocalAxis('z'):getLocalAxis('x'),up=getLocalAxis('y'),len=Math.max(size.x,size.z)*.46,base=mid.clone().addScaledVector(up,-size.y*.02);let p=null;for(let i=0;i<12;i++){const t=-1+i/11*2,curve=Math.sin(t*Math.PI)*Math.min(size.x,size.z)*.08;p=joint('Body'+(i+1),p,base.clone().addScaledVector(axis,t*len).addScaledVector(side,curve));}const n=joint('Neck',p,base.clone().addScaledVector(axis,len*1.04).addScaledVector(up,size.y*.04));joint('Head',n,base.clone().addScaledVector(axis,len*1.13).addScaledVector(up,size.y*.06));}
-  function creature(){const x=getLocalAxis('x'),y=getLocalAxis('y'),z=getLocalAxis('z'),H=Math.max(size.y,.1),W=Math.max(size.x,.1),P=(a,b,c=0)=>mid.clone().addScaledVector(x,a*W*.42).addScaledVector(y,(b-.5)*H).addScaledVector(z,c*Math.max(size.z,.1)*.35),hips=joint('Hips',null,P(0,.46)),sp=joint('Spine',hips,P(0,.58)),ch=joint('Chest',sp,P(0,.68)),up=joint('UpperChest',ch,P(0,.75)),neck=joint('Neck',up,P(0,.84));joint('Head',neck,P(0,.94));const t=joint('Tail1',hips,P(0,.4,-.35));joint('Tail2',t,P(0,.34,-.49));for(const [n,s] of [['Left',1],['Right',-1]]){const sh=joint(n+'Shoulder',up,P(s*.14,.75)),a=joint(n+'UpperArm',sh,P(s*.29,.70)),e=joint(n+'LowerArm',a,P(s*.40,.66));joint(n+'Hand',e,P(s*.47,.64));const l=joint(n+'UpperLeg',hips,P(s*.09,.30)),k=joint(n+'LowerLeg',l,P(s*.10,.15)),f=joint(n+'Foot',k,P(s*.10,.06,.02));joint(n+'Toes',f,P(s*.10,.04,.12));}}
-  const KINDS={human,animal,bird,spider,serpent,creature};
-  const clean=n=>{n=n.replace(/[^A-Za-z0-9_-]/g,'')||'bone';let out=n,i=2;while(bones.some(b=>b.name===out))out=n+'_'+i++;return out;};
-  const PART={tail:[[0,0,.12],[0,-.03,.24],[0,-.08,.36]],wing:[[.15,.08,.03],[.3,.1,.05],[.46,0,.05]],tentacle:[[.08,-.06,0],[.13,-.14,0],[.17,-.23,0],[.2,-.31,0],[.24,-.37,0]],head:[[0,.07,0],[0,.15,0]],leg:[[.08,-.04,0],[.11,-.2,0],[.13,-.36,0]],arm:[[.1,0,0],[.2,-.03,0],[.3,-.05,0]]};
-  function addPart(kind){if(!sel||bound){say('Select a joint first, before Bind.');return;}const from=world(sel),H=Math.max(size.x,size.y),paired=['wing','leg','arm','tentacle'].includes(kind),sides=paired&&mirror&&Math.abs(from.x-mid.x)<.08*size.x?[1,-1]:[from.x<mid.x?-1:1],title=kind[0].toUpperCase()+kind.slice(1),x=getLocalAxis('x'),y=getLocalAxis('y'),z=getLocalAxis('z');for(const s of sides){let p=sel;PART[kind].forEach(([a,b,c],i)=>{const off=x.clone().multiplyScalar(s*a*H).add(y.clone().multiplyScalar(b*H)).add(z.clone().multiplyScalar(-c*H));if(kind==='tail'&&type==='animal')off.set(-c*H*(model.userData.faceLeft?-1:1),b*H,0);p=joint(clean((paired?(s>0?'Left':'Right'):'')+title+(i+1)),p,from.clone().add(off));});}part='all';say(title+' added. Position the new joints.');}
-  function relist(){const l=[];if(bones[0])bones[0].traverse(b=>{if(b.isBone)l.push(b);});bones=l;history=[];}
-  function reparent(child,parent){let inside=false;child.traverse(o=>{if(o===parent)inside=true;});if(inside||child===bones[0]){say('That bone cannot go there.');return;}parent.attach(child);relist();selectBone(child);say(child.name+' now follows '+parent.name+'.');}
-  function place(list){bones.forEach((b,i)=>{if(!b.parent)return;b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(list[i].clone()));b.updateWorldMatrix(false,true);});}
-  const key=()=>'rig6-'+type;
-  function store(){try{localStorage.setItem(key(),JSON.stringify(snap().map(v=>[(v.x-mid.x)/(size.x||1),(v.y-box.min.y)/(size.y||1),v.z-mid.z])));}catch{}}
-  function clearMarkers(){landmarkGroup.clear();}
-  function clear(){if(!bound&&armature)scene.remove(armature);if(!bound&&bones[0]&&!armature)scene.remove(bones[0]);if(helper)scene.remove(helper);dots.clear();boneShapes.clear();boneVisuals.clear();dotByBone.clear();clearMarkers();gizmo.detach();model=sel=helper=armature=null;bones=[];history=[];bound=false;proxyBone=null;armatureControl=false;marking=false;markPoints=[];handMarks.clear();depthOrigin=depthTwin=depthResetOrigin=depthTwinReset=depthBefore=null;onJointSelect(null,{bound:false});refreshFields();updateHandStatus();}
-  function resetArmature(){if(!model||!armature||bound)return;armature.position.copy(mid);armature.quaternion.identity();armature.scale.set(1,1,1);armature.updateMatrixWorld(true);say('Armature aligned to the character centre.');}
-  function start(kind,targetOverride=null){const selected=targetOverride||getPicked(),m=selected&&meshesOf(selected).length?selected:(model&&!bound?model:null);if(!m||!meshesOf(m).length){say('Tap a model to select it first.');return;}if(meshesOf(m).some(o=>o.isSkinnedMesh)){say('This model already has a rig. Use Inspect to see it.');return;}clear();model=m;type=KINDS[kind]?kind:'human';m.updateWorldMatrix(true,true);box=new THREE.Box3().setFromObject(m);size=box.getSize(new THREE.Vector3());mid=box.getCenter(new THREE.Vector3());armature=new THREE.Group();armature.name='Armature';armature.position.copy(mid);armature.userData.isArmature=true;scene.add(armature);KINDS[type]();try{const saved=JSON.parse(localStorage.getItem(key()));if(saved?.length===bones.length)place(saved.map(([x,y,z])=>at([x,y],z)));}catch{}helper=new THREE.SkeletonHelper(armature);scene.add(helper);refreshDisplay();say('Armature created inside the character. Fit and adjust it, then mark the hands before Bind.');}
-
-  // Rebuild a bound character as editable, deformed mesh geometry without losing its visible pose/materials.
-  function rebuildRigFromMesh(){
-    const target=model||(getPicked()&&meshesOf(getPicked()).length?getPicked():null);
-    if(!target){say('Select a character first.');return;}
-    const allMeshes=meshesOf(target);
-    if(!allMeshes.length){say('No mesh geometry was found on this character.');return;}
-    if(!allMeshes.some(m=>m.isSkinnedMesh)){
-      start(type||'human',target);pick(target);
-      say('Fresh editable armature created on the existing mesh. Inspect it before Bind.');
-      return;
-    }
-    if(!confirm('Rebuild this skeleton? The visible character mesh and materials will be kept, but the existing bones and skin weights will be replaced. Save a project backup first.'))return;
-    target.updateWorldMatrix(true,true);
-    const editable=new THREE.Group();editable.name='EditableCharacterMesh';
-    const preservedAnimations=clips?.get?.(target)||target.animations||[];
-    let converted=0;
-    for(const old of allMeshes){
-      if(!old.geometry?.attributes?.position)continue;
-      old.updateWorldMatrix(true,false);
-      const geometry=old.geometry.clone(),position=geometry.attributes.position;
-      const baked=new Float32Array(position.count*3),vertex=new THREE.Vector3();
-      if(old.isSkinnedMesh&&typeof old.getVertexPosition==='function'){
-        old.skeleton?.update();
-        for(let i=0;i<position.count;i++){
-          old.getVertexPosition(i,vertex);vertex.applyMatrix4(old.matrixWorld);
-          baked[i*3]=vertex.x;baked[i*3+1]=vertex.y;baked[i*3+2]=vertex.z;
+  say(s){this.onStatus(s);}
+  localBounds(model){model.updateWorldMatrix(true,true);const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw new Error('The selected object has no measurable geometry.');const corners=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])corners.push(model.worldToLocal(new THREE.Vector3(x,y,z)));const local=new THREE.Box3().setFromPoints(corners);return local;}
+  create(preset='human'){
+    if(!this.model)throw new Error('Select a character model first.');
+    if(this.bound)throw new Error('This model is already bound. Use Reset rig before rebuilding its skeleton.');
+    for(const b of [...this.bones])if(b.parent?.isBone!==true)b.removeFromParent();this.clearVisuals();this.bones=[];this.boneByName.clear();this.boneIndex.clear();this.selectedBone=null;this.rigPreset=preset;
+    this.backup=this.model.clone(true);this.backup.name=this.model.name||'Model_backup';this.backups.set(this.model,this.backup);this.bindRootMatrix=null;
+    const box=this.localBounds(this.model),min=box.min,max=box.max,c=box.getCenter(new THREE.Vector3());
+    const w=Math.max(.02,max.x-min.x),h=Math.max(.02,max.y-min.y),d=Math.max(.02,max.z-min.z);
+    const x0=min.x,x1=max.x,y0=min.y,y1=max.y,zf=max.z*.75+min.z*.25,zb=min.z*.75+max.z*.25;
+    const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+    const make=(name,pos,parent)=>this.addBone(name,pos,parent);
+    const rootY=['quadruped','bird','spider','serpent'].includes(preset)?c.y:y0+h*.06;
+    make('Root',V(c.x,rootY,c.z),null);
+    if(preset==='simple'){
+      make('Spine',V(c.x,y0+h*.48,c.z),'Root');make('Chest',V(c.x,y0+h*.72,c.z),'Spine');make('Neck',V(c.x,y0+h*.84,c.z),'Chest');make('Head',V(c.x,y0+h*.94,c.z),'Neck');
+    }else if(preset==='serpent'){
+      const longAxis=w>=d?'x':'z',length=Math.max(w,d),at=t=>longAxis==='x'?V(c.x+t*length*.48,c.y,c.z):V(c.x,c.y,c.z+t*length*.48);
+      make('TailRoot',at(-.42),'Root');let parent='TailRoot';
+      for(let i=1;i<=10;i++){const name=`Spine_${String(i).padStart(2,'0')}`;make(name,at(-.42+i*.084),parent);parent=name;}
+      make('Neck',at(.46),'Spine_10');make('Head',at(.51),'Neck');
+    }else if(preset==='spider'){
+      make('Body',V(c.x,y0+h*.58,c.z),'Root');make('Head',V(c.x,y0+h*.72,c.z+d*.11),'Body');
+      const lanes=[-.39,-.13,.13,.39];
+      for(const side of ['Left','Right']){const sign=side==='Left'?-1:1;for(let i=0;i<4;i++){
+        const z=c.z+lanes[i]*d,hip=`${side}_Leg${i+1}_Hip`,knee=`${side}_Leg${i+1}_Knee`,ankle=`${side}_Leg${i+1}_Ankle`;
+        make(hip,V(c.x+sign*w*.14,y0+h*.56,z),'Body');
+        make(knee,V(c.x+sign*w*.31,y0+h*.49,z+lanes[i]*d*.1),hip);
+        make(ankle,V(c.x+sign*w*.46,y0+h*.24,z+lanes[i]*d*.17),knee);
+        make(`${side}_Leg${i+1}_Foot`,V(c.x+sign*w*.51,y0+h*.21,z+lanes[i]*d*.2),ankle);
+      }}
+    }else if(preset==='quadruped'||preset==='bird'){
+      // Horizontal spine follows the model's longest plan-view axis. The positive
+      // end is treated as the head; the user can mirror/rotate the rig if needed.
+      const longAxis=w>=d?'x':'z',length=Math.max(w,d),lateralWidth=Math.min(w,d);
+      const at=(along,side,y)=>longAxis==='x'?V(c.x+along*length,y,c.z+side*lateralWidth):V(c.x+side*lateralWidth,y,c.z+along*length);
+      make('Pelvis',at(-.18,0,y0+h*.48),'Root');
+      make('Spine_01',at(-.06,0,y0+h*.53),'Pelvis');make('Spine_02',at(.08,0,y0+h*.56),'Spine_01');
+      make('Chest',at(.22,0,y0+h*.58),'Spine_02');make('Neck',at(.38,0,y0+h*.64),'Chest');make('Head',at(.49,0,y0+h*.67),'Neck');
+      make('Tail_01',at(-.34,0,y0+h*.46),'Pelvis');make('Tail_02',at(-.44,0,y0+h*.43),'Tail_01');make('Tail_03',at(-.50,0,y0+h*.40),'Tail_02');
+      for(const side of ['Left','Right']){
+        const sign=side==='Left'?-1:1;
+        for(const limb of (preset==='bird'?['Back']:['Front','Back'])){
+          const along=limb==='Front'?.23:-.20,hipName=`${side}_${limb}Hip`,kneeName=`${side}_${limb}Knee`,ankleName=`${side}_${limb}Ankle`;
+          const hip=at(along,sign*.34,y0+h*.47),knee=at(along+ (limb==='Front'?.04:-.04),sign*.37,y0+h*.25),ankle=at(along,sign*.37,y0+h*.07);
+          make(hipName,hip,limb==='Front'?'Chest':'Pelvis');make(kneeName,knee,hipName);make(ankleName,ankle,kneeName);make(`${side}_${limb}Foot`,at(along+.05,sign*.40,y0+h*.035),ankleName);
         }
-      }else{
-        for(let i=0;i<position.count;i++){
-          vertex.fromBufferAttribute(position,i).applyMatrix4(old.matrixWorld);
-          baked[i*3]=vertex.x;baked[i*3+1]=vertex.y;baked[i*3+2]=vertex.z;
+        if(preset==='bird'){
+          make(`${side}_Wing`,at(.05,sign*.24,y0+h*.67),'Chest');
+          make(`${side}_WingTip`,at(.08,sign*.48,y0+h*.65),`${side}_Wing`);
+          make(`${side}_WingEnd`,at(.10,sign*.50,y0+h*.63),`${side}_WingTip`);
         }
       }
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(baked,3));
-      geometry.deleteAttribute('skinIndex');geometry.deleteAttribute('skinWeight');
-      geometry.morphAttributes={};geometry.morphTargetsRelative=false;
-      geometry.computeBoundingBox();geometry.computeVertexNormals();
-      const mesh=new THREE.Mesh(geometry,old.material);
-      mesh.name=old.name||'Body';mesh.frustumCulled=false;
-      mesh.castShadow=old.castShadow;mesh.receiveShadow=old.receiveShadow;
-      mesh.renderOrder=old.renderOrder;mesh.visible=old.visible;
-      editable.add(mesh);converted++;
+    }else{
+      make('Hips',V(c.x,y0+h*.52,c.z),'Root');make('Spine',V(c.x,y0+h*.63,c.z),'Hips');make('Chest',V(c.x,y0+h*.74,c.z),'Spine');make('Neck',V(c.x,y0+h*.86,c.z),'Chest');make('Head',V(c.x,y0+h*.96,c.z),'Neck');
+      for(const side of ['Left','Right']){
+        const s=side==='Left'?-1:1;
+        const shoulderX=c.x+s*w*.20,elbowX=c.x+s*w*.34,wristX=c.x+s*w*.45,handX=c.x+s*w*.49,armY=y0+h*.73;
+        make(`${side}Shoulder`,V(shoulderX,armY,c.z),'Chest');make(`${side}UpperArm`,V(elbowX,y0+h*.68,c.z),`${side}Shoulder`);make(`${side}Forearm`,V(wristX,y0+h*.64,c.z),`${side}UpperArm`);make(`${side}Hand`,V(handX,y0+h*.63,zf),`${side}Forearm`);make(`${side}Palm`,V(handX+s*w*.018,y0+h*.625,zf+d*.025),`${side}Hand`);
+        const fingerDefs=[['Thumb',-.55],['Index',-.22],['Middle',0],['Ring',.22],['Little',.43]];
+        for(const [finger,spread] of fingerDefs){const origin=V(handX+s*w*.025,y0+h*(.62+spread*.012),zf+d*.04);const len=h*(finger==='Middle'?.047:finger==='Thumb'?.038:.043);const direction=V(s,spread*.14,.08).normalize();let p=origin;let parent=`${side}Palm`;for(let j=1;j<=3;j++){const name=`${side}_${finger}_${j}`;p=origin.clone().addScaledVector(direction,len*j/3);make(name,p,parent);parent=name;}}
+        const hipX=c.x+s*w*.085;make(`${side}Hip`,V(hipX,y0+h*.51,c.z),'Hips');make(`${side}Thigh`,V(hipX,y0+h*.34,c.z),`${side}Hip`);make(`${side}Knee`,V(hipX+s*w*.01,y0+h*.24,c.z),`${side}Thigh`);make(`${side}Shin`,V(hipX,y0+h*.11,c.z),`${side}Knee`);make(`${side}Foot`,V(hipX,y0+h*.055,zf+d*.08),`${side}Shin`);make(`${side}Toe`,V(hipX,y0+h*.045,zf+d*.2),`${side}Foot`);
+      }
     }
-    if(!converted){say('No usable character mesh could be recovered.');return;}
-    editable.animations=preservedAnimations;
-    parts.remove(target);
-    clear();
-    parts.add(editable);parts.updateMatrixWorld(true);
-    if(clips?.set)clips.set(editable,preservedAnimations);
-    pick(editable);
-    start(type||'human',editable);
-    say('Character mesh recovered. A new editable skeleton is ready. Inspect it before Bind.');
+    this.model.userData.modelMakerRigPreset=preset;this.model.updateWorldMatrix(true,true);this.indexBones();this.captureRestPose();this.createVisuals();this.refreshBoneList();this.say(`Created ${preset} starting rig with ${this.bones.length} bones. Inspect placement before binding.`);return this.bones.length;
   }
-
-  // Stage 1 mobile Rigging Studio controls are injected into the existing Rig drawer.
-  function buildStudioUI(){
-    const drawer=document.querySelector('#tr');if(!drawer||document.querySelector('#rigStage1Tools'))return;
-    const panel=document.createElement('div');panel.id='rigStage1Tools';panel.className='guide';const version=document.querySelector('header small');if(version)version.textContent='v24';
-    panel.innerHTML=`
-      <details open><summary>Armature workspace</summary>
-        <div class="row" style="margin-top:8px"><button type="button" id="rigFrame">Frame character</button><button type="button" id="rigFit">Fit armature</button><button type="button" id="rigResetArm">Reset armature</button></div>
-        <div class="row"><button type="button" data-arm-mode="translate">Move entire armature</button><button type="button" data-arm-mode="rotate">Rotate armature</button><button type="button" data-arm-mode="scale">Scale armature</button><button type="button" id="rigDoneArm">Finish armature edit</button></div>
-        <p class="small-note">The skeleton is grouped as an editable armature. Use the gizmo to position or resize the whole skeleton inside the character before binding.</p>
-      </details>
-      <details><summary>Rebuild / edit an already-bound character</summary>
-        <div class="row" style="margin-top:8px"><button type="button" id="rigRebuildMesh" class="on">Rebuild skeleton from mesh</button></div>
-        <p class="small-note">Keeps the visible character mesh and materials, but replaces the old bones and weights. Save a project backup first. The recovered mesh is returned to an unbound editable state.</p>
-      </details>
-      <details open><summary>Hand isolation & landmark rigging</summary>
-        <div class="row" style="margin-top:8px"><label>Side <select id="handRigSide"><option value="Left">Left hand</option><option value="Right">Right hand</option></select></label><label>Finger <select id="handRigFinger"><option>Thumb</option><option>Index</option><option>Middle</option><option>Ring</option><option>Little</option></select></label></div>
-        <div class="row"><button type="button" id="handRigFocus">Focus hand</button><button type="button" id="handRigStart" class="on">Start landmarking</button><button type="button" id="handRigStop">Stop marking</button></div>
-        <div id="handRigStatus" class="small-note">Choose a hand and finger, focus the hand, then mark MCP, PIP, DIP and fingertip on the mesh.</div>
-        <div class="row"><button type="button" id="handRigUndo">Undo last mark</button><button type="button" id="handRigClearFinger">Clear this finger</button><button type="button" id="handRigClearAll">Clear all marks</button></div>
-        <div class="row"><button type="button" id="handRigGenerate" class="on">Generate marked finger bones</button><button type="button" id="handRigAll">Generate all marked fingers</button></div>
-        <p class="small-note">Mark four points in order: finger base (MCP), middle knuckle (PIP), last knuckle (DIP), then fingertip. Repeat for each finger. Points are placed on the selected mesh surface and used to fit the finger chain.</p>
-      </details>
-      <details><summary>Weight correction & rig checks</summary>
-        <div class="row" style="margin-top:8px"><button type="button" id="rigNormalize">Normalize weights</button><button type="button" id="rigSmoothWeights">Smooth weights</button><button type="button" id="rigValidate">Validate rig</button></div>
-        <div class="small-note" id="rigValidationStatus">Bind the rig first. Automatic weights are normalized during binding; these tools help correct and inspect them afterwards.</div>
-      </details>`;
-    const scan=document.querySelector('#scanAnatomy')?.closest('.guide');if(scan)scan.after(panel);else drawer.append(panel);
-    panel.querySelectorAll('[data-arm-mode]').forEach(b=>b.addEventListener('click',()=>armatureGizmo(b.dataset.armMode)));
-    panel.querySelector('#rigFrame').onclick=()=>frameModel();panel.querySelector('#rigFit').onclick=()=>fitArmature();panel.querySelector('#rigResetArm').onclick=()=>resetArmature();panel.querySelector('#rigDoneArm').onclick=()=>{armatureControl=false;syncProxy();say('Armature editing finished.');};
-    panel.querySelector('#rigRebuildMesh').onclick=rebuildRigFromMesh;
-    const side=panel.querySelector('#handRigSide'),finger=panel.querySelector('#handRigFinger');side.onchange=()=>{markSide=side.value;updateHandStatus();};finger.onchange=()=>{markFinger=finger.value;markPoints=[];marking=false;updateHandStatus();};
-    panel.querySelector('#handRigFocus').onclick=()=>focusHand(side.value);panel.querySelector('#handRigStart').onclick=()=>startHandMarking(side.value,finger.value);panel.querySelector('#handRigStop').onclick=()=>{marking=false;updateHandStatus();say('Hand landmark mode stopped.');};
-    panel.querySelector('#handRigUndo').onclick=undoHandMark;panel.querySelector('#handRigClearFinger').onclick=clearCurrentFinger;panel.querySelector('#handRigClearAll').onclick=clearAllMarks;
-    panel.querySelector('#handRigGenerate').onclick=()=>generateFinger(side.value,finger.value);panel.querySelector('#handRigAll').onclick=()=>generateMarked(side.value);
-    panel.querySelector('#rigNormalize').onclick=normalizeWeights;panel.querySelector('#rigSmoothWeights').onclick=()=>smoothWeights();panel.querySelector('#rigValidate').onclick=validateRig;
-    updateHandStatus();
+  addBone(name,modelLocalPosition,parentName){
+    const bone=new THREE.Bone();bone.name=name;
+    const parent=parentName?this.boneByName.get(parentName):null;
+    if(parent){this.model.updateWorldMatrix(true,true);parent.updateWorldMatrix(true,false);const worldPoint=this.model.localToWorld(modelLocalPosition.clone());parent.add(bone);bone.position.copy(parent.worldToLocal(worldPoint));}
+    else{bone.position.copy(modelLocalPosition);this.model.add(bone);}
+    bone.userData.rigBone=true;this.bones.push(bone);this.boneByName.set(name,bone);return bone;
   }
-  function updateHandStatus(){const status=document.querySelector('#handRigStatus');if(!status)return;const key=markSide+':'+markFinger,pts=handMarks.get(key)||markPoints;status.textContent=marking?`Mark ${STEPS[markPoints.length]||'Complete'} on the ${markSide} ${markFinger} finger (${markPoints.length}/4). Tap the character mesh.`:`${key}: ${pts.length}/4 landmarks saved. Select a finger, focus it, then start landmarking.`;}
-  function startHandMarking(side,finger){if(!model||bound){say('Create an unbound rig before marking finger landmarks.');return;}markSide=side;markFinger=finger;const key=side+':'+finger;handMarks.delete(key);for(const d of [...landmarkGroup.children])if(d.userData.markKey===key)landmarkGroup.remove(d);markPoints=[];marking=true;armatureControl=false;gizmo.detach();updateHandStatus();say(`Hand landmarking: tap ${STEPS[0]} on the ${side} ${finger}.`);}
-  function addLandmarkFromEvent(e){if(!marking||!model||bound||!e.isPrimary)return false;const r=view.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);model.updateWorldMatrix(true,true);const hits=ray.intersectObjects(meshesOf(model),false);if(!hits.length){say('Tap directly on the visible hand mesh to place this landmark.');return true;}const h=hits[0],p=h.point.clone();if(h.face){const n=h.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld));p.addScaledVector(n,-safeSize()*.0015);}markPoints.push(p);const dot=new THREE.Mesh(markGeo,markerMat);dot.position.copy(p);dot.userData.markKey=markSide+':'+markFinger;dot.renderOrder=20;landmarkGroup.add(dot);if(markPoints.length===4){handMarks.set(markSide+':'+markFinger,markPoints.map(v=>v.clone()));markPoints=[];marking=false;say(`${markSide} ${markFinger}: four landmarks saved. Generate the finger bones or mark another finger.`);}else say(`${markSide} ${markFinger}: ${STEPS[markPoints.length]} marked. Next: ${STEPS[markPoints.length]}.`);updateHandStatus();return true;}
-  function undoHandMark(){const key=markSide+':'+markFinger,stored=handMarks.get(key);if(marking&&markPoints.length){markPoints.pop();}else if(stored?.length){stored.pop();markPoints=stored.map(p=>p.clone());if(!stored.length)handMarks.delete(key);marking=true;}const markers=landmarkGroup.children.filter(d=>d.userData.markKey===key);const last=markers.at(-1);if(last)landmarkGroup.remove(last);updateHandStatus();}
-  function clearCurrentFinger(){const key=markSide+':'+markFinger;handMarks.delete(key);markPoints=[];marking=false;for(const d of [...landmarkGroup.children])if(d.userData.markKey===key)landmarkGroup.remove(d);updateHandStatus();}
-  function clearAllMarks(){handMarks.clear();markPoints=[];marking=false;clearMarkers();updateHandStatus();say('All hand landmarks cleared. Existing bones were not changed.');}
-  function focusHand(side){if(!model||!bones.length){say('Create a Human rig before focusing a hand.');return;}part=side==='Left'?'lhand':'rhand';const selected=bones.filter(b=>b.name.startsWith(side)&&/(Hand|Thumb|Index|Middle|Ring|Little)/.test(b.name));if(!selected.length){say('No '+side.toLowerCase()+' hand bones found. Start a Human rig first.');return;}const b=new THREE.Box3();selected.forEach(j=>b.expandByPoint(world(j)));const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),radius=Math.max(s.x,s.y,s.z,.025)*2.5;const dir=camera.position.clone().sub(orbit.target).normalize();orbit.target.copy(c);camera.position.copy(c).add(dir.multiplyScalar(Math.max(radius,.12)));orbit.update();say(`${side} hand focused. Mark the finger joints on the mesh.`);}
-  function ensureFingerBones(side,finger,points){const hand=bones.find(b=>b.name===side+'Hand')||bones.find(b=>b.name===side+'LowerArm');if(!hand)throw new Error(`${side} hand/wrist bone is missing. Create a Human rig first.`);const names=[1,2,3].map(n=>side+finger+n);let parent=hand;const out=[];for(let i=0;i<3;i++){let b=bones.find(x=>x.name===names[i]);if(!b){b=joint(names[i],parent,points[i]);}else{if(b.parent!==parent){if(parent)parent.add(b);}move(b,points[i]);}parent=b;out.push(b);}out[2].userData.rigEndLocal=out[2].worldToLocal(points[3].clone());return out;}
-  function generateFinger(side,finger){const pts=handMarks.get(side+':'+finger);if(!pts||pts.length!==4){say(`Mark all four landmarks for ${side} ${finger} first.`);return false;}const existed=[1,2,3].every(n=>bones.some(b=>b.name===side+finger+n)),before=existed?snap():null;try{const chain=ensureFingerBones(side,finger,pts);pts.slice(0,3).forEach((p,i)=>move(chain[i],p));chain[2].userData.rigEndLocal=chain[2].worldToLocal(pts[3].clone());if(before)history.push(before);store();refreshDisplay();say(`${side} ${finger}: finger bones generated from your four landmarks.`);return true;}catch(e){say(e.message);return false;}}
-  function generateMarked(side){const done=FINGERS.filter(f=>handMarks.get(side+':'+f)?.length===4);if(!done.length){say(`No complete ${side} hand landmarks yet.`);return;}for(const f of done)generateFinger(side,f);say(`${side} hand: generated ${done.length} marked finger chains. Inspect them before Bind.`);}
-  function armatureGizmo(mode){if(!armature||bound){say('Create an unbound rig first.');return;}armatureControl=true;proxyBone=null;gizmo.detach();gizmo.setMode(mode);gizmo.setSpace('local');gizmo.setSize(1.05);gizmo.attach(armature);say(`Armature ${mode} controls active. Adjust the complete skeleton inside the character.`);}
-  function frameModel(){if(!model){say('Select a character first.');return;}model.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(model),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),radius=Math.max(s.x,s.y,s.z,.1)*.5,dir=camera.position.clone().sub(orbit.target).normalize();const distance=radius/Math.sin(THREE.MathUtils.degToRad(camera.fov*.5))*1.22;orbit.target.copy(c);camera.position.copy(c).add(dir.multiplyScalar(Math.max(distance,.25)));camera.near=Math.max(.005,distance/1000);camera.far=Math.max(200,distance*20);camera.updateProjectionMatrix();orbit.update();say('Character framed in the viewport.');}
-  function fitArmature(){if(!armature||!bones.length||bound){say('Create an unbound armature first.');return;}armature.position.copy(mid);armature.quaternion.identity();armature.scale.set(1,1,1);armature.updateMatrixWorld(true);const b=new THREE.Box3();bones.forEach(j=>b.expandByPoint(world(j)));const h=b.getSize(new THREE.Vector3()).y;if(h<1e-5){say('Could not measure the skeleton.');return;}const factor=size.y/h;armature.scale.setScalar(THREE.MathUtils.clamp(factor,.25,4));armature.updateMatrixWorld(true);say(`Armature fitted to character height (${factor.toFixed(2)}×). Use Move/Rotate/Scale for final alignment.`);}
-
-  // Existing anatomy scan remains available; it creates an editable starting armature.
-  function installScan(){const button=document.querySelector('#scanAnatomy'),status=document.querySelector('#anatomyStatus');if(!button)return;button.addEventListener('click',()=>{const chosen=getPicked(),target=chosen&&meshesOf(chosen).length?chosen:(model&&!bound?model:null);if(!target){if(status)status.textContent='Select an unrigged 3D model first.';say('Select an unrigged 3D model first.');return;}button.disabled=true;try{const report=scanAnatomy(target),select=document.querySelector('#rig');if(select)select.value=report.type;start(report.type,target);if(model!==target||!bones.length)throw new Error('The detected rig could not be created.');if(status)status.textContent=`${report.label} suggested (${report.confidence}% shape-match score). ${report.reason} ${report.appendages}. ${report.warning}`;say(`Mesh scan complete: ${report.label} starting armature created. Inspect and adjust before Bind.`);}catch(e){if(status)status.textContent=e.message;say('Anatomy scan: '+e.message);}finally{button.disabled=false;}});}
-  function shown(){const re=PARTS[part]||PARTS.all;return bones.filter(b=>re.test(b.name));}
-  function look(side){const b=new THREE.Box3();if(bones.length)shown().forEach(j=>b.expandByPoint(world(j)));else if(getPicked())b.setFromObject(getPicked());if(b.isEmpty())return;const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),r=Math.max(s.x*1.8,s.y*1.2,.25)*1.1+.2,dir=camera.position.clone().sub(orbit.target).normalize();orbit.target.copy(c);camera.position.copy(c).add(side?new THREE.Vector3(r,0,0):dir.multiplyScalar(r));orbit.update();}
-  function reparent(child,parent){let inside=false;child.traverse(o=>{if(o===parent)inside=true;});if(inside||child===bones[0]){say('That bone cannot be parented there.');return;}parent.attach(child);relist();selectBone(child);say(child.name+' now follows '+parent.name+'.');}
-  function near(e){const r=view.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);let surface=Infinity;if(!xray&&model){model.updateWorldMatrix(true,true);const h=ray.intersectObjects(meshesOf(model),false);if(h.length)surface=h[0].distance;}if(display==='octahedral'){const hits=ray.intersectObjects(boneShapes.children,false),h=hits.find(v=>xray||v.distance<=surface+Math.max(.02,safeSize()*.01));if(h)return h.object.userData.bone;}let best=null,screenBest=34,depthBest=Infinity;for(const b of shown()){const p=world(b),v=p.clone().project(camera);if(v.z< -1||v.z>1)continue;const d=Math.hypot((v.x+1)/2*r.width+r.left-e.clientX,(1-v.y)/2*r.height+r.top-e.clientY),along=p.clone().sub(ray.ray.origin).dot(ray.ray.direction);if(d>34||along<0||(!xray&&along>surface+Math.max(.02,safeSize()*.012)))continue;if(d<screenBest-.5||(Math.abs(d-screenBest)<=.5&&along<depthBest)){best=b;screenBest=d;depthBest=along;}}return best;}
-  const aim=e=>{const r=view.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);return ray.ray.intersectPlane(plane,hit);};
-  view.addEventListener('pointerdown',e=>{if(addLandmarkFromEvent(e)){e.preventDefault();e.stopImmediatePropagation();}},true);
-  view.addEventListener('pointerdown',e=>{if(!model||bound||!e.isPrimary||armatureControl)return;const b=near(e);if(!b)return;if(pending){reparent(pending,b);pending=null;selectBone(b);return;}selectBone(b);orbit.enabled=false;const normal=camera.getWorldDirection(new THREE.Vector3()).normalize();plane.setFromNormalAndCoplanarPoint(normal,world(b));if(!gizmo.axis&&aim(e)){const t=twinOf(b);drag={b,off:world(b).sub(hit),before:snap(),start:world(b),twin:t,twinStart:t?world(t):null};}},true);
-  addEventListener('pointermove',e=>{if(!drag||!e.isPrimary||!aim(e))return;const pos=hit.clone().add(drag.off);move(drag.b,pos);const other=drag.b.name.replace(/^(Left|Right)/,m=>m==='Left'?'Right':'Left'),twin=mirror&&type!=='animal'&&other!==drag.b.name&&bones.find(b=>b.name===other);if(twin){const x=getLocalAxis('x'),delta=pos.clone().sub(drag.start),dx=delta.dot(x),mirrorDelta=delta.clone().addScaledVector(x,-2*dx);move(twin,drag.twinStart.clone().add(mirrorDelta));}if(proxyBone===drag.b){proxy.position.copy(world(drag.b));proxy.updateMatrixWorld(true);}refreshFields();});
-  for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>{if(drag){history.push(drag.before);drag=null;store();if(sel){depthOrigin=world(sel);depthResetOrigin=world(sel);const t=twinOf(sel);depthTwin=t?{bone:t,pos:world(t)}:null;depthTwinReset=t?{bone:t,pos:world(t)}:null;syncProxy();refreshFields();}}orbit.enabled=true;});
-  gizmo.addEventListener('dragging-changed',e=>{if(gizmo.object===armature)return;if(gizmo.object!==proxy||!sel||bound)return;proxyDragging=!!e.value;if(proxyDragging){proxyBefore=snap();proxyStart=world(sel);const t=twinOf(sel);proxyTwinStart=t?{bone:t,pos:world(t)}:null;orbit.enabled=false;}else{orbit.enabled=true;if(proxyBefore){history.push(proxyBefore);if(history.length>50)history.shift();store();}proxyBefore=null;proxyStart=proxyTwinStart=null;if(sel){depthOrigin=world(sel);depthResetOrigin=world(sel);const t=twinOf(sel);depthTwin=t?{bone:t,pos:world(t)}:null;depthTwinReset=t?{bone:t,pos:world(t)}:null;refreshFields();syncProxy();}}});
-  gizmo.addEventListener('objectChange',()=>{if(gizmo.object!==proxy||!sel||bound||!proxyDragging)return;const target=proxy.getWorldPosition(new THREE.Vector3()),delta=target.clone().sub(proxyStart||world(sel));move(sel,target);if(proxyTwinStart&&mirror){const x=getLocalAxis('x'),dx=delta.dot(x),mirrorDelta=delta.clone().addScaledVector(x,-2*dx);move(proxyTwinStart.bone,proxyTwinStart.pos.clone().add(mirrorDelta));}proxy.position.copy(world(sel));proxy.updateMatrixWorld(true);refreshFields();});
-  function setWorldPosition(pos){if(!sel||bound)return;record();const start=world(sel);move(sel,pos);const twin=twinOf(sel);if(twin&&mirror){const delta=pos.clone().sub(start),x=getLocalAxis('x'),dx=delta.dot(x),md=delta.clone().addScaledVector(x,-2*dx);move(twin,world(twin).add(md));}store();depthOrigin=world(sel);depthResetOrigin=world(sel);const t=twinOf(sel);depthTwin=t?{bone:t,pos:world(t)}:null;depthTwinReset=t?{bone:t,pos:world(t)}:null;syncProxy();refreshFields();}
-  for(const axis of ['x','y','z']){const input=document.querySelector('#joint'+axis.toUpperCase());if(input){input.addEventListener('change',()=>{if(!sel||bound||!Number.isFinite(Number(input.value)))return;const p=world(sel);p[axis]=Number(input.value);setWorldPosition(p);});input.addEventListener('keydown',e=>{if(e.key==='Enter')input.blur();});}}
-  function beginDepth(){if(!sel||bound)return;depthBefore=snap();depthChanged=false;}
-  function setDepth(value){if(!sel||bound||!depthOrigin)return;if(!depthBefore)beginDepth();const amount=(Number(value)||0)/100*safeSize()*.16,axis=getLocalAxis('z');move(sel,depthOrigin.clone().addScaledVector(axis,amount));if(depthTwin&&mirror)move(depthTwin.bone,depthTwin.pos.clone().addScaledVector(axis,amount));depthChanged=Math.abs(amount)>1e-8;proxy.position.copy(world(sel));proxy.updateMatrixWorld(true);refreshFields();}
-  function finishDepth(){if(depthBefore&&depthChanged){history.push(depthBefore);store();}depthBefore=null;depthChanged=false;if(sel){depthOrigin=world(sel);const t=twinOf(sel);depthTwin=t?{bone:t,pos:world(t)}:null;}}
-  function resetDepth(){if(!sel||bound||!depthResetOrigin)return;record();move(sel,depthResetOrigin);if(depthTwinReset&&mirror)move(depthTwinReset.bone,depthTwinReset.pos);store();depthOrigin=world(sel);const t=twinOf(sel);depthTwin=t?{bone:t,pos:world(t)}:null;proxy.position.copy(world(sel));proxy.updateMatrixWorld(true);const slider=document.querySelector('#jointDepth');if(slider)slider.value='0';refreshFields();}
-  function toggleXray(){xray=!xray;for(const m of [plain,lit,bonePlain,boneLit]){m.depthTest=!xray;m.needsUpdate=true;}return xray;}
-  const displaySelect=document.querySelector('#boneDisplay');if(displaySelect)displaySelect.addEventListener('change',()=>setDisplay(displaySelect.value));
-
-  function normalizeWeights(){if(!bound||!model){say('Bind the rig before correcting weights.');return;}let count=0;model.traverse(o=>{if(!o.isSkinnedMesh)return;const ids=o.geometry.attributes.skinIndex,ws=o.geometry.attributes.skinWeight;if(!ids||!ws)return;const I=ids.array,W=ws.array;for(let i=0;i<ws.count;i++){let sum=0;for(let k=0;k<4;k++){const at=i*4+k;W[at]=Number.isFinite(W[at])?Math.max(0,W[at]):0;I[at]=Math.max(0,Math.min(bones.length-1,I[at]));sum+=W[at];}if(sum<1e-8){I[i*4]=0;W[i*4]=1;for(let k=1;k<4;k++)W[i*4+k]=0;}else for(let k=0;k<4;k++)W[i*4+k]/=sum;count++;}ws.needsUpdate=true;ids.needsUpdate=true;});say(`Normalized skin weights on ${count.toLocaleString()} vertices.`);}
-  function smoothWeights(){if(!bound||!model){say('Bind the rig before smoothing weights.');return;}let total=0;model.traverse(m=>{if(!m.isSkinnedMesh)return;const g=m.geometry,P=g.attributes.position,ids=g.attributes.skinIndex,ws=g.attributes.skinWeight,I=g.index;if(!I||P.count>20000)return;const adj=Array.from({length:P.count},()=>new Set());for(let i=0;i<I.count;i+=3){const a=I.getX(i),b=I.getX(i+1),c=I.getX(i+2);adj[a].add(b);adj[a].add(c);adj[b].add(a);adj[b].add(c);adj[c].add(a);adj[c].add(b);}const old=ws.array.slice();for(let i=0;i<P.count;i++){const ns=[...adj[i]];if(!ns.length)continue;for(let k=0;k<4;k++){const v=old[i*4+k],avg=ns.reduce((s,j)=>s+old[j*4+k],0)/ns.length;ws.array[i*4+k]=v*.65+avg*.35;}}for(let i=0;i<P.count;i++){let sum=0;for(let k=0;k<4;k++)sum+=Math.max(0,ws.array[i*4+k]);for(let k=0;k<4;k++)ws.array[i*4+k]=sum>1e-8?Math.max(0,ws.array[i*4+k])/sum:(k===0?1:0);}ws.needsUpdate=true;total+=P.count;});say(total?`Smoothed and normalized weights on ${total.toLocaleString()} vertices.`:'No suitable indexed mesh found, or the mesh exceeds 20,000 vertices for safe mobile smoothing. Use the existing Weight Paint smooth brush.');}
-  function validateRig(){if(!model){say('No model is active.');return;}const issues=[];if(!bones.length)issues.push('No bones found');if(bones.length&&!bones.some(b=>b.name==='Hips'||b.name==='Root'))issues.push('No Hips/Root bone');const names=new Set();for(const b of bones){if(names.has(b.name))issues.push('Duplicate bone: '+b.name);names.add(b.name);if(!b.parent)issues.push('Disconnected bone: '+b.name);}let verts=0,bad=0;model.traverse(m=>{if(!m.isSkinnedMesh)return;const w=m.geometry.attributes.skinWeight;if(!w)return;for(let i=0;i<w.count;i++){const s=w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i);if(!Number.isFinite(s)||Math.abs(s-1)>.01)bad++;verts++;}});if(bound&&bad)issues.push(`${bad} vertices have weights that do not sum to 1`);const status=document.querySelector('#rigValidationStatus');const message=issues.length?'Checks found: '+issues.join('; '):`Rig check passed: ${bones.length} bones${bound?`, ${verts.toLocaleString()} weighted vertices`:''}.`;if(status)status.textContent=message;say(message);return {ok:!issues.length,bones:bones.length,vertices:verts,badWeights:bad,issues};}
-  function bind(){if(!model||bound||!bones.length||!armature){say('Create an armature before binding.');return;}model.updateWorldMatrix(true,true);bones[0].updateWorldMatrix(true,true);const segs=bones.flatMap((b,i)=>{const a=world(b),kids=b.children.filter(c=>c.isBone),ends=kids.length?kids.map(world):[worldEnd(b)||(b.parent?.isBone?a.clone().multiplyScalar(2).sub(world(b.parent)):a.clone().add(new THREE.Vector3(0,.06,0)))];return ends.map(e=>({i,line:new THREE.Line3(a,e)}));});
-    const rigged=new THREE.Group();rigged.name='RiggedCharacter';rigged.userData.rigged=true;const skins=meshesOf(model).map(m=>{const g=m.geometry.clone().applyMatrix4(m.matrixWorld),A=g.attributes.position,v=new THREE.Vector3(),q=new THREE.Vector3(),ids=[],ws=[];for(let n=0;n<A.count;n++){v.fromBufferAttribute(A,n);const best=new Map();for(const s of segs){const d=s.line.closestPointToPoint(v,true,q).distanceToSquared(v);if(!(best.get(s.i)<=d))best.set(s.i,d);}const top=[...best].sort((a,b)=>a[1]-b[1]).slice(0,4),w=top.map(([,d])=>1/(d*d+1e-12)),sum=w.reduce((a,b)=>a+b,0);for(let k=0;k<4;k++){ids.push(top[k]?.[0]||0);ws.push(top[k]?w[k]/sum:0);}}g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(ws,4));const sk=new THREE.SkinnedMesh(g,m.material);sk.name=m.name||'Body';sk.frustumCulled=false;rigged.add(sk);return sk;});
-    parts.remove(model);if(armature){scene.remove(armature);rigged.add(armature);}parts.add(rigged);rigged.updateMatrixWorld(true);const skeleton=new THREE.Skeleton(bones);skins.forEach(k=>k.bind(skeleton));model=rigged;bound=true;marking=false;armatureControl=false;clearMarkers();depthOrigin=depthTwin=depthResetOrigin=depthTwinReset=null;proxyBone=null;gizmo.detach();if(helper)helper.visible=display==='stick';onJointSelect(sel,{bound});refreshFields();refreshDisplay();pick(rigged);say('Rig bound. Automatic weights generated. Test deformation, then use Normalize/Smooth if needed.');}
-
-  buildStudioUI();installScan();
-  return {
-    start,bind,clear,look,rebuild:rebuildRigFromMesh,owns:o=>o===model,frame:frameModel,frameModel,focus(p){part=p;look();},mirror(){mirror=!mirror;return mirror;},
-    undo(){if(!bound&&history.length){place(history.pop());store();if(sel)selectBone(sel);}},
-    reset(){if(bound)return;try{localStorage.removeItem(key());}catch{}if(model)start(type);},arms(){const c=bones.find(b=>b.name==='UpperChest');if(!c||bound){say('Start a Human rig first.');return;}const old=bones.filter(b=>/^(Left|Right)(Shoulder|UpperArm|LowerArm|Hand)/.test(b.name));for(const b of old){const copy=joint(b.name+'_extra',c,world(b).add(new THREE.Vector3(0,-.13*size.y,0)));}refreshDisplay();},
-    add(){if(!sel||bound){say('Select a joint, then press + Joint.');return;}selectBone(joint('extra'+bones.length,sel,world(sel).add(new THREE.Vector3(.15,0,0))));part='all';refreshDisplay();},
-    remove(){if(bound||!sel||sel===bones[0]){say('Select a joint (not the root) before Bind.');return;}const gone=new Set();sel.traverse(b=>gone.add(b));sel.removeFromParent();bones=bones.filter(b=>!gone.has(b));for(const d of [...dots.children])if(gone.has(d.userData.bone))dots.remove(d);for(const d of [...boneShapes.children])if(gone.has(d.userData.bone))boneShapes.remove(d);for(const b of gone){boneVisuals.delete(b);dotByBone.delete(b);}selectBone(null);history=[];},
-    rest(){if(bound)bones.forEach(b=>b.quaternion.identity());},addPart,
-    aiPlace(found){if(!model||bound){say('Start a Human rig first, before Bind.');return 0;}record();const list=snap(),P=box.getSize(new THREE.Vector3());let n=0;bones.forEach((b,i)=>{const f=found[b.name];if(f){list[i].x=box.min.x+f[0]*P.x;list[i].y=box.max.y-f[1]*P.y;n++;}});place(list);store();if(sel)selectBone(sel);return n;},
-    finger(key){const [side,name]=key.split(':');markSide=side;markFinger=name==='All'?'Index':name;chosen=name==='All'?new RegExp('^'+side+'(Thumb|Index|Middle|Ring|Little)'):new RegExp('^'+side+name);part=side==='Left'?'lhand':'rhand';focusHand(side);const b=bones.find(x=>x.name===side+(name==='All'?'Index':name)+'1');if(b)selectBone(b);},
-    curl(a){if(!bound){say('Press Bind first, then curl.');return;}for(const b of bones.filter(b=>chosen.test(b.name))){const s=b.name.startsWith('Left')?1:-1;if(/1$/.test(b.name))b.rotation.set(0,0,s*a*.55);if(/2$/.test(b.name))b.rotation.set(0,0,s*a*.8);if(/3$/.test(b.name))b.rotation.set(0,0,s*a*.45);}},
-    setParent(){if(!sel||bound){say('Select a bone before Bind.');return;}pending=sel;say('Now select its new parent.');},rename(){if(!sel||bound){say('Select a bone before Bind.');return;}const n=prompt('Bone name',sel.name);if(n&&n!==sel.name){sel.name=clean(n);selectBone(sel);}},
-    list(){const depth=b=>b.parent?.isBone?depth(b.parent)+1:0,all=[];if(bones[0])bones[0].traverse(b=>{if(b.isBone)all.push(['· '.repeat(depth(b))+b.name,b]);});return all;},
-    choose(b){selectBone(b);part='all';if(bound){gizmo.setMode('rotate');gizmo.attach(b);}},info:()=>({bones,sel,model,bound}),
-    state(){if(!model)return null;return {model,type,bound,joints:bound?null:bones.map(b=>[b.name,bones.indexOf(b.parent),world(b).toArray().map(n=>+n.toFixed(5)),worldEnd(b)?.toArray?.()||null])};},
-    restore(st){clear();if(!st)return;model=st.model;type=st.type;bound=st.bound;model.updateWorldMatrix(true,true);box=new THREE.Box3().setFromObject(model);size=box.getSize(new THREE.Vector3());mid=box.getCenter(new THREE.Vector3());
-      if(bound){let skeleton=null;model.traverse(o=>{if(o.isSkinnedMesh)skeleton??=o.skeleton;});if(!skeleton){model=null;bound=false;return;}bones=skeleton.bones.slice();for(const b of bones)addBoneVisual(b);let root=bones[0];while(root?.parent?.isBone)root=root.parent;armature=root?.parent?.name==='Armature'?root.parent:null;refreshFields();}
-      else{armature=new THREE.Group();armature.name='Armature';armature.position.copy(mid);scene.add(armature);for(const [name,p,pos,end] of st.joints){const b=joint(name,bones[p]||null,new THREE.Vector3(...pos));if(end)b.userData.rigEndLocal=b.worldToLocal(new THREE.Vector3(...end));}}
-      if(bones[0]){helper=new THREE.SkeletonHelper(armature||bones[0]);scene.add(helper);}refreshDisplay();},
-    dotAt(e){const b=near(e);if(b)selectBone(b);return b;},tap(e){const b=near(e);if(bound&&b){selectBone(b);gizmo.setMode('rotate');gizmo.attach(b);return true;}return !!model&&!bound;},
-    beginDepth,setDepth,finishDepth,resetDepth,toggleXray,normalizeWeights,smoothWeights,validateRig,
-    update(){try{for(const d of dots.children){const b=d.userData.bone;if(!b?.isBone){d.visible=false;continue;}b.getWorldPosition(d.position);d.visible=display==='dots';d.material=b===sel?lit:plain;d.scale.setScalar(Math.min(1.8,camera.position.distanceTo(d.position)*.3));}const up=new THREE.Vector3(0,1,0),fallback=new THREE.Vector3(0,1,0);for(const m of boneShapes.children){const b=m.userData.bone;if(!b?.isBone){m.visible=false;continue;}const start=world(b),child=b.children.find(c=>c.isBone),end=child?world(child):(worldEnd(b)||(()=>{const parent=b.parent?.isBone?world(b.parent):null,dir=parent?start.clone().sub(parent):fallback.clone();return start.clone().add(dir.lengthSq()>.000001?dir.normalize().multiplyScalar(Math.max(size.y*.025,.035)):fallback.clone().multiplyScalar(Math.max(size.y*.025,.035)));})()),dir=end.clone().sub(start),length=Math.max(dir.length(),.005);m.position.copy(start);m.quaternion.setFromUnitVectors(up,dir.normalize());const width=Math.max(safeSize()*.004,Math.min(length*.30,safeSize()*.075));m.scale.set(width,length,width);m.visible=display==='octahedral';m.material=b===sel?boneLit:bonePlain;}if(helper)helper.visible=display==='stick';if(proxyBone&&sel&&proxyBone===sel&&!proxyDragging&&!bound&&!armatureControl){proxy.position.copy(world(sel));model?.getWorldQuaternion(proxy.quaternion);proxy.updateMatrixWorld(true);}}catch(error){console.error('Model Maker rig display update failed:',error);for(const d of dots.children)d.visible=false;for(const m of boneShapes.children)m.visible=false;if(helper)helper.visible=false;}}
-  };
+  boneWorldLocal(bone){this.model.updateWorldMatrix(true,true);const p=new THREE.Vector3();bone.getWorldPosition(p);return this.model.worldToLocal(p);}
+  indexBones(){this.boneIndex.clear();this.bones.forEach((b,i)=>this.boneIndex.set(b.name,i));}
+  captureRestPose(){this.originalBonePoses.clear();for(const b of this.bones){const pose={position:b.position.clone(),quaternion:b.quaternion.clone(),scale:b.scale.clone()};this.originalBonePoses.set(b,pose);b.userData.rigRest={position:pose.position.toArray(),quaternion:pose.quaternion.toArray(),scale:pose.scale.toArray()};}}
+  segments(){this.model.updateWorldMatrix(true,true);return this.bones.filter(b=>b.parent?.isBone).map(b=>({bone:b,parent:b.parent,a:this.boneWorldLocal(b.parent),b:this.boneWorldLocal(b)}));}
+  weightForPoint(p,segments,maxCount=4){const candidates=segments.map((s)=>({i:this.boneIndex.get(s.bone.name),d:pointSegmentDistance(p,s.a,s.b)})).filter(x=>x.i!==undefined).sort((a,b)=>a.d-b.d).slice(0,maxCount);if(!candidates.length)return [[0,1]];const vals=candidates.map(x=>1/Math.max(.0005,x.d*x.d));const sum=vals.reduce((a,b)=>a+b,0)||1;return candidates.map((x,i)=>[x.i,vals[i]/sum]);}
+  bind(){
+    if(!this.model)throw new Error('Select a model first.');if(!this.bones.length)throw new Error('Create a rig first.');if(this.bound)return this.say('The skin is already bound.');
+    const meshes=[];this.model.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh)meshes.push(o);});if(!meshes.length)throw new Error('No editable mesh was found inside the selected model.');
+    // Capture the artist-adjusted skeleton as the actual bind/rest pose.
+    this.captureRestPose();
+    this.model.updateWorldMatrix(true,true);const invRoot=this.model.matrixWorld.clone().invert();const segs=this.segments();
+    const replacements=[];
+    for(const source of meshes){
+      source.updateWorldMatrix(true,false);const toRoot=invRoot.clone().multiply(source.matrixWorld);const geo=source.geometry.clone();geo.applyMatrix4(toRoot);if(!geo.getAttribute('normal'))geo.computeVertexNormals();
+      const count=geo.getAttribute('position').count,skinIndices=new Uint16Array(count*4),skinWeights=new Float32Array(count*4),p=new THREE.Vector3();
+      const positions=geo.getAttribute('position');for(let i=0;i<count;i++){p.fromBufferAttribute(positions,i);const ws=this.weightForPoint(p,segs);for(let j=0;j<Math.min(4,ws.length);j++){skinIndices[i*4+j]=ws[j][0];skinWeights[i*4+j]=ws[j][1];}}
+      geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
+      const material=Array.isArray(source.material)?source.material.map(m=>m.clone()):source.material.clone();const skinned=new THREE.SkinnedMesh(geo,material);skinned.name=source.name||'SkinnedMesh';skinned.castShadow=true;skinned.receiveShadow=true;skinned.frustumCulled=false;skinned.userData.modelMakerSkinned=true;replacements.push({source,skinned});
+    }
+    // Vertices are baked into model-local space; retain the model's world bind matrix so moving/scaling the root stays correct.
+    this.model.updateWorldMatrix(true,true);this.bindRootMatrix=this.model.matrixWorld.clone();this.model.userData.modelMakerBindRootMatrix=this.bindRootMatrix.toArray();
+    for(const {source,skinned} of replacements){this.model.add(skinned);skinned.bind(new THREE.Skeleton(this.bones),this.bindRootMatrix);source.removeFromParent();}
+    this.model.updateWorldMatrix(true,true);this.skeleton=replacements[0].skinned.skeleton;for(const {skinned} of replacements)skinned.bind(this.skeleton,this.bindRootMatrix);
+    this.boundMeshes=replacements.map(x=>x.skinned);this.bound=true;this.indexBones();this.createVisuals();this.say(`Skin bound to ${this.bones.length} bones across ${this.boundMeshes.length} mesh part(s).`);return true;
+  }
+  getFingerHand(side){return this.boneByName.get(`${side}Palm`)||this.boneByName.get(`${side}Hand`)||this.bones.find(b=>new RegExp(side,'i').test(b.name)&&/hand|wrist/i.test(b.name));}
+  beginTrace({side='Left',finger='Index',width=20}={}){if(!this.model)throw new Error('Select a character first.');if(this.externalSkin)throw new Error('Finger tracing is available on Model Maker humanoid rigs. Create a fresh Humanoid rig to use the guided finger tool.');if(!this.bound)throw new Error('Create the starting rig and press Bind skin before tracing fingers.');if(!this.getFingerHand(side))throw new Error('Finger tracing requires the Humanoid rig preset with hand and palm bones.');this.tracing=true;this.stroke=[];this.strokePointer=null;this.pendingSide=side;this.pendingFinger=finger;this.strokeWidth=width;this.transform?.detach();if(this.controls)this.controls.enabled=false;this.say(`Trace ${side.toLowerCase()} ${finger.toLowerCase()}: drag from the palm end toward the fingertip.`);}
+  cancelTrace(){this.tracing=false;this.stroke=[];try{if(this.strokePointer!==null)this.renderer?.domElement?.releasePointerCapture(this.strokePointer);}catch{}this.strokePointer=null;if(this.controls)this.controls.enabled=true;this.clearStroke();this.say('Finger trace cancelled.');}
+  clearStroke(){const line=document.getElementById('gestureLine');if(line)line.setAttribute('points','');}
+  pointerDown(e){if(!this.tracing)return false;this.strokePointer=e.pointerId;this.stroke=[{x:e.clientX,y:e.clientY}];try{this.renderer?.domElement?.setPointerCapture(e.pointerId);}catch{}return true;}
+  pointerMove(e){if(!this.tracing||this.strokePointer!==e.pointerId)return false;const last=this.stroke[this.stroke.length-1];if(Math.hypot(e.clientX-last.x,e.clientY-last.y)>3)this.stroke.push({x:e.clientX,y:e.clientY});const line=document.getElementById('gestureLine');if(line){const r=this.renderer.domElement.getBoundingClientRect();line.setAttribute('points',this.stroke.map(p=>`${p.x-r.left},${p.y-r.top}`).join(' '));}return true;}
+  async pointerUp(e){if(!this.tracing||this.strokePointer!==e.pointerId)return false;this.pointerMove(e);const points=this.stroke.slice();this.tracing=false;try{this.renderer?.domElement?.releasePointerCapture(e.pointerId);}catch{}this.strokePointer=null;if(this.controls)this.controls.enabled=true;this.stroke=[];try{const count=this.createFingerFromStroke(points,this.pendingSide,this.pendingFinger,this.strokeWidth);this.say(count<8?`Finger chain created, but only ${count} nearby vertices were weighted. Increase selection width and trace again.`:`Created ${this.pendingSide} ${this.pendingFinger} finger chain. Weighted ${count.toLocaleString()} nearby vertices.`);}catch(err){this.say(err.message||'Finger trace could not be used. Try a longer stroke along the visible finger.');}finally{this.clearStroke();}return true;}
+  createFingerFromStroke(screenPoints,side,finger,width){
+    if(screenPoints.length<2)throw new Error('The trace is too short. Drag from the finger base toward the fingertip.');
+    const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster(),hits=[];const hitMeshes=this.boundMeshes.length?this.boundMeshes:[this.model];
+    const samples=Math.max(10,Math.min(40,screenPoints.length*2));
+    for(let i=0;i<samples;i++){const t=i/(samples-1),ix=t*(screenPoints.length-1),lo=Math.floor(ix),hi=Math.min(screenPoints.length-1,lo+1),p=lerpPoint(new THREE.Vector3(screenPoints[lo].x,screenPoints[lo].y,0),new THREE.Vector3(screenPoints[hi].x,screenPoints[hi].y,0),ix-lo);const ndc=new THREE.Vector2((p.x-rect.left)/rect.width*2-1,1-(p.y-rect.top)/rect.height*2);ray.setFromCamera(ndc,this.camera);const hit=ray.intersectObjects(hitMeshes,true)[0];if(hit){const local=this.model.worldToLocal(hit.point.clone());if(!hits.length||local.distanceTo(hits[hits.length-1])>.004)hits.push(local);}}
+    if(hits.length<3)throw new Error('I could not follow that stroke on the model surface. Zoom closer and trace along the visible finger.');
+    // Smooth the traced path lightly while preserving base-to-tip direction.
+    const path=[];for(let i=0;i<4;i++){const t=i/3,idx=t*(hits.length-1),lo=Math.floor(idx),hi=Math.min(hits.length-1,lo+1);path.push(lerpPoint(hits[lo],hits[hi],idx-lo));}
+    const baseName=`${side}_${finger}`;const existing=this.bones.filter(b=>b.name.startsWith(baseName+'_')).sort((a,b)=>Number(a.name.split('_').at(-1))-Number(b.name.split('_').at(-1)));
+    const hand=this.getFingerHand(side);if(!hand)throw new Error('Finger tracing requires the Humanoid rig preset with hand and palm bones.');let parent=hand;const created=[];for(let i=1;i<=3;i++){let b=existing[i-1];if(!b)b=this.addBone(`${baseName}_${i}`,path[i],parent.name);else{if(b.parent!==parent){const worldPos=b.getWorldPosition(new THREE.Vector3());parent.add(b);parent.updateWorldMatrix(true,false);b.position.copy(parent.worldToLocal(worldPos));}this.model.updateWorldMatrix(true,true);parent.updateWorldMatrix(true,false);b.position.copy(parent.worldToLocal(this.model.localToWorld(path[i].clone())));}created.push(b);const rest={position:b.position.clone(),quaternion:new THREE.Quaternion(),scale:new THREE.Vector3(1,1,1)};this.originalBonePoses.set(b,rest);b.userData.rigRest={position:rest.position.toArray(),quaternion:rest.quaternion.toArray(),scale:rest.scale.toArray()};parent=b;}
+    this.model.updateWorldMatrix(true,true);this.indexBones();this.rebuildSkeleton();
+    const segs=created.map(b=>({bone:b,parent:b.parent,a:this.boneWorldLocal(b.parent),b:this.boneWorldLocal(b)}));const allowed=segs;
+    let affected=0;const stroke2=screenPoints;
+    for(const mesh of this.boundMeshes){const pos=mesh.geometry.getAttribute('position');let idx=mesh.geometry.getAttribute('skinIndex'),wei=mesh.geometry.getAttribute('skinWeight');if(!idx||!wei)continue;const indices=idx.array.slice(),weights=wei.array.slice(),v=new THREE.Vector3();for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);const world=mesh.localToWorld(v.clone()).project(this.camera);if(world.z<-1||world.z>1)continue;const sx=rect.left+(world.x+1)*.5*rect.width,sy=rect.top+(1-world.y)*.5*rect.height;let near=Infinity;for(let j=1;j<stroke2.length;j++){const a=stroke2[j-1],b=stroke2[j],dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy,t=den?clamp(((sx-a.x)*dx+(sy-a.y)*dy)/den,0,1):0;near=Math.min(near,Math.hypot(sx-(a.x+t*dx),sy-(a.y+t*dy)));}if(near>width)continue;
+        const modelLocal=this.model.worldToLocal(mesh.localToWorld(v.clone())),candidates=allowed.map(s=>({index:this.boneIndex.get(s.bone.name),distance:pointSegmentDistance(modelLocal,s.a,s.b)})).filter(x=>x.index!==undefined).sort((a,b)=>a.distance-b.distance).slice(0,4);if(!candidates.length)continue;const raw=candidates.map(x=>1/Math.max(.0008,x.distance*x.distance)),sum=raw.reduce((a,b)=>a+b,0)||1;for(let j=0;j<4;j++){indices[i*4+j]=j<candidates.length?candidates[j].index:0;weights[i*4+j]=j<candidates.length?raw[j]/sum:0;}affected++;}
+      mesh.geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));mesh.geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));mesh.geometry.attributes.skinIndex.needsUpdate=true;mesh.geometry.attributes.skinWeight.needsUpdate=true;mesh.geometry.computeBoundingSphere();}
+    this.createVisuals();this.refreshBoneList();if(created[0])this.selectBone(created[0]);return affected;
+  }
+  rebuildSkeleton(){
+    this.indexBones();
+    this.model.updateWorldMatrix(true,true);
+    if(this.externalSkin){
+      // Imported GLBs can have non-identity bind matrices. Preserve their original
+      // inverse-bind data instead of rebinding them as a Model Maker-created skin.
+      const skeletons=new Set(this.boundMeshes.map(m=>m.skeleton).filter(Boolean));
+      for(const skeleton of skeletons)skeleton.update();
+      return;
+    }
+    const current=this.bones.map(b=>({position:b.position.clone(),quaternion:b.quaternion.clone(),scale:b.scale.clone()}));
+    for(let i=0;i<this.bones.length;i++){const b=this.bones[i],rest=this.originalBonePoses.get(b);if(rest){b.position.copy(rest.position);b.quaternion.copy(rest.quaternion);b.scale.copy(rest.scale);}}
+    this.model.updateWorldMatrix(true,true);
+    const currentRootInverse=this.model.matrixWorld.clone().invert(),bindRoot=this.bindRootMatrix||this.model.matrixWorld.clone();
+    const inverses=this.bones.map(b=>bindRoot.clone().multiply(currentRootInverse).multiply(b.matrixWorld).invert());
+    for(let i=0;i<this.bones.length;i++){const b=this.bones[i],pose=current[i];b.position.copy(pose.position);b.quaternion.copy(pose.quaternion);b.scale.copy(pose.scale);}
+    this.model.updateWorldMatrix(true,true);
+    this.skeleton=new THREE.Skeleton(this.bones,inverses);
+    for(const mesh of this.boundMeshes)mesh.bind(this.skeleton,bindRoot);
+    this.model.updateWorldMatrix(true,true);
+  }
+  createVisuals(){
+    this.clearVisuals();if(!this.bones.length||!this.model)return;
+    this.helper=new THREE.SkeletonHelper(this.model);this.helper.material.color.set(0x7bc6f5);this.helper.material.depthTest=!this.xray;this.helper.renderOrder=5;this.scene.add(this.helper);
+    for(const bone of this.bones){
+      const marker=new THREE.Mesh(new THREE.OctahedronGeometry(.025,0),new THREE.MeshBasicMaterial({color:0xffbd6f,depthTest:!this.xray,transparent:true,opacity:.98}));
+      marker.userData.bone=bone;marker.userData.rigMarker=true;marker.renderOrder=8;this.display.add(marker);this.markers.push(marker);
+      if(bone.parent?.isBone){const segment=new THREE.Mesh(new THREE.OctahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0x65b6e8,depthTest:!this.xray,transparent:true,opacity:.62}));segment.userData.bone=bone;segment.userData.rigBoneSegment=true;segment.renderOrder=6;this.display.add(segment);this.boneMeshes.push(segment);}
+    }
+    this.updateVisuals();
+  }
+  updateVisuals(){
+    if(!this.model)return;this.model.updateWorldMatrix(true,true);
+    for(let i=0;i<this.markers.length;i++){const bone=this.bones[i],marker=this.markers[i];if(!bone||!marker)continue;bone.getWorldPosition(marker.position);const dist=this.camera.position.distanceTo(marker.position);marker.scale.setScalar(Math.max(.65,Math.min(1.8,dist*.035)));}
+    for(const segment of this.boneMeshes){const bone=segment.userData.bone,parent=bone.parent;if(!parent?.isBone)continue;const a=parent.getWorldPosition(new THREE.Vector3()),b=bone.getWorldPosition(new THREE.Vector3()),dir=b.clone().sub(a),length=dir.length();segment.position.copy(a).add(b).multiplyScalar(.5);if(length>1e-6)segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());const radius=Math.min(.035,Math.max(.008,length*.12));segment.scale.set(radius,Math.max(.001,length*.5),radius);segment.material.color.set(bone===this.selectedBone?0xffbd6f:0x65b6e8);}
+    this.helper?.update();
+  }
+  clearVisuals(){
+    if(this.helper){this.scene.remove(this.helper);this.helper.geometry?.dispose();this.helper.material?.dispose();this.helper=null;}
+    for(const m of [...this.markers,...this.boneMeshes]){this.display.remove(m);m.geometry.dispose();m.material.dispose();}
+    this.markers=[];this.boneMeshes=[];
+  }
+  selectBone(bone){if(!bone)return;this.selectedBone=bone;this.transform?.attach(bone);this.onBoneChanged(bone);this.updateVisuals();this.say(`Selected bone: ${bone.name}. Use the gizmo or numeric fields to adjust it.`);}
+  deselectBone(){this.selectedBone=null;this.onBoneChanged(null);}
+  pickMarker(raycaster){const hits=raycaster.intersectObjects([...this.markers,...this.boneMeshes],false);if(hits.length){this.selectBone(hits[0].object.userData.bone);return true;}return false;}
+  refreshBoneList(){const select=document.getElementById('boneList');if(!select)return;select.replaceChildren(new Option(this.bones.length?'Choose a bone…':'No rig yet',''),...this.bones.map(b=>new Option(b.name,b.name)));}
+  selectByName(name){const b=this.boneByName.get(name);if(b)this.selectBone(b);return b;}
+  setBonePosition(x,y,z){if(!this.selectedBone)throw new Error('Select a bone first.');this.selectedBone.position.set(x,y,z);this.model.updateWorldMatrix(true,true);this.updateVisuals();if(this.bound)this.rebuildSkeleton();}
+  renameSelected(){if(!this.selectedBone)throw new Error('Select a bone first.');const next=prompt('New bone name',this.selectedBone.name);if(!next?.trim())return;const old=this.selectedBone.name;this.selectedBone.name=next.trim().replace(/\s+/g,'_');this.boneByName.delete(old);this.boneByName.set(this.selectedBone.name,this.selectedBone);this.indexBones();this.refreshBoneList();this.say(`Renamed ${old} to ${this.selectedBone.name}.`);}
+  deleteSelected(){if(this.externalSkin)throw new Error('Deleting bones from imported GLB skeletons is disabled to protect their original skin data.');if(!this.selectedBone)throw new Error('Select a bone first.');if(this.selectedBone===this.bones[0])throw new Error('The root bone cannot be deleted.');const b=this.selectedBone;const host=b.parent;const removedIndex=this.boneIndex.get(b.name),parentIndex=host?.isBone?this.boneIndex.get(host.name):0;for(const child of [...b.children]){const wp=new THREE.Vector3();child.getWorldPosition(wp);host.add(child);host.updateWorldMatrix(true,false);const hp=host.worldToLocal(wp);child.position.copy(hp);}if(this.bound&&removedIndex!==undefined){for(const mesh of this.boundMeshes){const a=mesh.geometry.getAttribute('skinIndex');if(!a)continue;for(let i=0;i<a.count;i++)for(let j=0;j<4;j++){let value=a.array[i*4+j];if(value===removedIndex)value=parentIndex??0;else if(value>removedIndex)value--;a.array[i*4+j]=value;}a.needsUpdate=true;}}b.removeFromParent();this.bones=this.bones.filter(x=>x!==b);this.boneByName.delete(b.name);this.selectedBone=null;this.onBoneChanged(null);this.transform?.detach();this.indexBones();if(this.bound){this.rebuildSkeleton();this.normalizeWeights();}this.createVisuals();this.refreshBoneList();this.say('Bone deleted. Check nearby weights before exporting.');}
+  paintWeights(worldPoint,mode='add',radius=.16,strength=.28){
+    if(!this.bound)throw new Error('Bind the skin before painting weights.');if(!this.selectedBone)throw new Error('Select the bone that should receive the weight.');
+    const boneIndex=this.boneIndex.get(this.selectedBone.name);if(boneIndex===undefined)throw new Error('The selected bone is not part of this rig.');
+    let affected=0;
+    for(const mesh of this.boundMeshes){const geo=mesh.geometry,pos=geo.getAttribute('position'),idx=geo.getAttribute('skinIndex'),wei=geo.getAttribute('skinWeight');if(!pos||!idx||!wei)continue;const p=new THREE.Vector3(),center=mesh.worldToLocal(worldPoint.clone());
+      for(let i=0;i<pos.count;i++){p.fromBufferAttribute(pos,i);const d=p.distanceTo(center);if(d>radius)continue;const falloff=(1-d/radius)**2,step=strength*falloff;let values=[idx.getX(i),idx.getY(i),idx.getZ(i),idx.getW(i)],weights=[wei.getX(i),wei.getY(i),wei.getZ(i),wei.getW(i)];
+        if(mode==='add'){let slot=values.indexOf(boneIndex);if(slot<0){slot=weights.indexOf(Math.min(...weights));values[slot]=boneIndex;weights[slot]=0;}weights[slot]=Math.min(1,weights[slot]+step);}
+        else{for(let j=0;j<4;j++)if(values[j]===boneIndex)weights[j]=Math.max(0,weights[j]-step);}
+        const sum=weights.reduce((a,b)=>a+b,0);if(sum<1e-6){const host=this.selectedBone.parent?.isBone?this.boneIndex.get(this.selectedBone.parent.name):0;values=[host??0,0,0,0];weights=[1,0,0,0];}else weights=weights.map(w=>w/sum);
+        idx.setXYZW(i,...values);wei.setXYZW(i,...weights);affected++;
+      }idx.needsUpdate=true;wei.needsUpdate=true;}
+    return affected;
+  }
+  normalizeWeights(){let total=0;for(const mesh of this.boundMeshes){const a=mesh.geometry.getAttribute('skinWeight');if(!a)continue;for(let i=0;i<a.count;i++){let s=a.getX(i)+a.getY(i)+a.getZ(i)+a.getW(i);if(s<=1e-8){a.setXYZW(i,1,0,0,0);s=1;}a.setXYZW(i,a.getX(i)/s,a.getY(i)/s,a.getZ(i)/s,a.getW(i)/s);total++;}a.needsUpdate=true;}this.say(`Normalized weights for ${total.toLocaleString()} vertices.`);}
+  setXray(on){this.xray=on;if(this.helper)this.helper.material.depthTest=!on;for(const m of [...this.markers,...this.boneMeshes])m.material.depthTest=!on;}
+  restPose(){for(const [b,p] of this.originalBonePoses){if(!this.bones.includes(b))continue;b.position.copy(p.position);b.quaternion.copy(p.quaternion);b.scale.copy(p.scale);}this.model?.updateWorldMatrix(true,true);if(this.bound)this.rebuildSkeleton();this.updateVisuals();this.say('Rest pose restored.');}
+  testBend(){if(!this.bound)throw new Error('Bind the skin before testing a bend.');this.restPose();const arm=this.boneByName.get('LeftUpperArm')||this.bones.find(b=>/UpperArm/i.test(b.name));const elbow=this.boneByName.get('LeftForearm')||this.bones.find(b=>/Forearm/i.test(b.name));const finger=this.bones.find(b=>/Left_Middle_2/.test(b.name));if(arm)arm.rotation.z=-.45;if(elbow)elbow.rotation.z=-.55;if(finger)finger.rotation.z=-.3;this.rebuildSkeleton();this.updateVisuals();this.say('Test bend applied. Press Rest pose to reset.');}
+  resetRig(){
+    if(!this.model)return null;
+    if(this.backup){
+      const parent=this.model.parent,old=this.model,restored=this.backup.clone(true);
+      this.backups.delete(old);restored.name=old.name;restored.position.copy(old.position);restored.quaternion.copy(old.quaternion);restored.scale.copy(old.scale);
+      parent.add(restored);parent.remove(old);this.model=restored;this.backup=null;this.bones=[];this.boneByName.clear();this.boundMeshes=[];this.skeleton=null;this.bindRootMatrix=null;this.bound=false;this.externalSkin=false;this.selectedBone=null;this.clearVisuals();this.transform?.detach();this.onBoneChanged(null);this.refreshBoneList();this.onModelChanged(restored);this.say('Original unbound model restored from the session backup.');return restored;
+    }
+    if(this.bound){
+      // A project reopened from disk has no in-memory pre-bind clone. Bake the
+      // saved rest pose into ordinary meshes so Reset Rig still genuinely unbinds it.
+      this.restPose();this.model.updateWorldMatrix(true,true);
+      for(const skinned of this.boundMeshes)skinned.updateMatrixWorld(true);
+      for(const skeleton of new Set(this.boundMeshes.map(m=>m.skeleton).filter(Boolean)))skeleton.update();
+      const restoredMeshes=[];
+      for(const skinned of this.boundMeshes){
+        skinned.updateMatrixWorld(true);
+        const geometry=skinned.geometry.clone(),position=geometry.getAttribute('position'),vertex=new THREE.Vector3();
+        if(position){for(let i=0;i<position.count;i++){vertex.fromBufferAttribute(position,i);skinned.applyBoneTransform(i,vertex);position.setXYZ(i,vertex.x,vertex.y,vertex.z);}position.needsUpdate=true;}
+        geometry.deleteAttribute('skinIndex');geometry.deleteAttribute('skinWeight');geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();
+        const plain=new THREE.Mesh(geometry,skinned.material);plain.name=skinned.name;plain.position.copy(skinned.position);plain.quaternion.copy(skinned.quaternion);plain.scale.copy(skinned.scale);plain.matrix.copy(skinned.matrix);plain.matrixAutoUpdate=skinned.matrixAutoUpdate;plain.visible=skinned.visible;plain.castShadow=skinned.castShadow;plain.receiveShadow=skinned.receiveShadow;plain.renderOrder=skinned.renderOrder;plain.userData={...skinned.userData};delete plain.userData.modelMakerSkinned;
+        skinned.parent.add(plain);skinned.parent.remove(skinned);restoredMeshes.push(plain);
+      }
+      const roots=this.bones.filter(b=>!b.parent?.isBone);for(const bone of roots)bone.removeFromParent();
+      delete this.model.userData.modelMakerRigPreset;delete this.model.userData.modelMakerBindRootMatrix;
+      this.boundMeshes=[];this.bones=[];this.boneByName.clear();this.boneIndex.clear();this.skeleton=null;this.bindRootMatrix=null;this.bound=false;this.externalSkin=false;this.selectedBone=null;this.originalBonePoses.clear();this.clearVisuals();this.transform?.detach();this.onBoneChanged(null);this.refreshBoneList();this.onModelChanged(this.model);this.say(`Rig removed. Rest-pose mesh restored as ${restoredMeshes.length} editable mesh part(s).`);return this.model;
+    }
+    if(this.bones.length){for(const bone of this.bones.filter(b=>!b.parent?.isBone))bone.removeFromParent();delete this.model.userData.modelMakerRigPreset;this.bones=[];this.boneByName.clear();this.boneIndex.clear();this.selectedBone=null;this.originalBonePoses.clear();this.clearVisuals();this.transform?.detach();this.onBoneChanged(null);this.refreshBoneList();this.onModelChanged(this.model);this.say('Unbound skeleton removed.');return this.model;}
+    this.say('There is no rig to reset.');return this.model;
+  }
+  remove(){if(this.tracing)this.cancelTrace();this.clearVisuals();this.model=null;this.backup=null;this.bones=[];this.boneByName.clear();this.boneIndex.clear();this.boundMeshes=[];this.skeleton=null;this.bound=false;this.bindRootMatrix=null;this.externalSkin=false;this.selectedBone=null;this.originalBonePoses.clear();this.onBoneChanged(null);this.transform?.detach();this.refreshBoneList();}
+  frameBone(){if(!this.selectedBone)return;const p=new THREE.Vector3();this.selectedBone.getWorldPosition(p);this.controls?.target.copy(p);this.camera.position.copy(p.clone().add(new THREE.Vector3(.35,.25,.75)));this.controls?.update();}
 }

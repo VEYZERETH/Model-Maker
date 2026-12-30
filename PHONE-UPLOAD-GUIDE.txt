@@ -1,0 +1,27 @@
+MODEL MAKER STUDIO — PHONE UPLOAD GUIDE
+
+IMPORTANT: Do not upload the ZIP archive itself as though GitHub will extract it. Download it, unzip it, then upload the files from inside the folder to the ROOT of VEYZERETH/Model-Maker.
+
+1. Download Model-Maker-Studio-Full-Rebuild.zip to your phone.
+2. Use your phone's Files app to extract the ZIP.
+3. Open GitHub in your browser and open VEYZERETH/Model-Maker on the main branch.
+4. Use Add file / Upload files. Select the files from the extracted folder.
+5. Keep the folder structure flat: the runtime files must sit directly in the repository root, beside each other. Do not upload the containing model-maker-rebuild folder as a nested directory.
+6. Replace same-named files and add the new files. The required runtime files are:
+   index.html
+   styles.css
+   app.js
+   rig.js
+   anatomy.js
+   trellis.js
+   manifest.json
+   sw.js
+   icon.svg
+   icon-192.png
+   icon-512.png
+7. Include README.md and FEATURES-AND-LIMITS.md if you want the project documentation in GitHub too.
+8. Commit the upload to main. Then open the GitHub Pages site and refresh it. The service-worker cache name has been bumped to v3 so the new app shell replaces the older cached shell.
+
+Do not paste a Hugging Face token into any source file. Enter it only in the AI panel when you use TRELLIS.2. It is not included in this package.
+
+If the old version still appears after the new files are committed, close the installed PWA/browser tab and reopen the HTTPS GitHub Pages page. If necessary, clear the site's cached data in the browser and load it again.
