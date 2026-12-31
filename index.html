@@ -101,6 +101,28 @@
           <div class="rig-intro"><div class="rig-illustration">✣</div><div><b>Rigging studio</b><p>Build a skeleton, bind the mesh, then refine hands without placing every finger joint by hand.</p></div></div>
           <div class="section-label">STEP 1 · ANALYZE & BUILD SKELETON</div>
           <div class="button-row"><button id="scanAnatomyBtn">Analyze model shape</button></div><div id="anatomyStatus" class="notice">Shape scan runs locally on this device. It suggests a starting rig; always inspect the bones before binding.</div>
+          <div class="guided-rig-card">
+            <div class="section-label">NEW · GUIDED WHOLE-BODY RIGGING</div>
+            <p class="guided-copy">Place named landmarks with taps, or trace a complete body chain. Use Front for height/width and Side for depth. The landmarks are saved with this character before you build the skeleton.</p>
+            <label class="field-label">Mesh surface for taps and traces<select id="guidedSurface"><option value="*">All visible mesh surfaces</option></select></label>
+            <p class="guided-copy">When the character has separate body, hair or clothing meshes, choose the body mesh here. If the character is one combined mesh, leave “All visible mesh surfaces”.</p>
+            <label class="field-label">Landmark to place<select id="guidedLandmark">
+              <option value="root">Root · centre near the feet</option><option value="hips">Pelvis centre</option><option value="spine">Lower spine</option><option value="chest">Upper chest</option><option value="neck">Base of neck</option><option value="head">Head centre (not hair)</option>
+              <option value="leftShoulder">Left shoulder socket</option><option value="leftElbow">Left elbow</option><option value="leftWrist">Left wrist</option><option value="leftPalm">Left palm / finger roots</option><option value="leftHip">Left hip socket</option><option value="leftKnee">Left knee</option><option value="leftAnkle">Left ankle</option><option value="leftToe">Left toe direction</option>
+              <option value="rightShoulder">Right shoulder socket · correction</option><option value="rightElbow">Right elbow · correction</option><option value="rightWrist">Right wrist · correction</option><option value="rightPalm">Right palm · correction</option><option value="rightHip">Right hip socket · correction</option><option value="rightKnee">Right knee · correction</option><option value="rightAnkle">Right ankle · correction</option><option value="rightToe">Right toe direction · correction</option>
+            </select></label>
+            <div class="button-row"><button id="guidedFrontBtn" class="active">Front view · X/Y</button><button id="guidedSideBtn">Side view · depth</button></div>
+            <div class="button-row"><button id="guidedPlaceBtn" class="primary-btn">Place selected landmark</button><button id="guidedCancelPlaceBtn">Stop placement</button></div>
+            <label class="field-label">Trace a body chain<select id="guidedTraceChain"><option value="torso">Torso · root to head</option><option value="leftArm">Left arm · shoulder to palm</option><option value="rightArm">Right arm · shoulder to palm</option><option value="leftLeg">Left leg · hip to toe</option><option value="rightLeg">Right leg · hip to toe</option></select></label>
+            <div class="button-row"><button id="guidedTraceFrontBtn">Trace chain · Front</button><button id="guidedTraceSideBtn">Trace chain · Side</button></div>
+            <label class="guided-check"><input id="guidedMirrorToggle" type="checkbox" checked> Mirror left-side landmarks to the right when building</label>
+            <div id="guidedProgress" class="notice">0/14 required landmarks placed. Place or trace the torso and left-side limbs. Side-depth refinement is recommended before building.</div>
+            <div class="button-row"><button id="guidedBuildBtn" class="primary-btn">Build guided skeleton</button><button id="guidedMirrorBtn">Mirror left → right now</button></div>
+            <div class="button-row"><button id="guidedValidateBtn">Check skeleton before binding</button></div>
+            <div id="guidedValidation" class="notice">After building, run the check and inspect the skeleton in Front and Side views. This does not bind the skin.</div>
+            <div class="button-row"><button id="guidedUndoBtn">Undo last landmark</button><button id="guidedClearOneBtn">Clear selected</button><button id="guidedClearAllBtn" class="danger-btn">Clear all</button></div>
+            <p class="guided-footnote">On phones, the Rig drawer closes automatically after you start a tap or trace so the full character stays visible; reopen Rig from the bottom navigation between strokes. Tracing follows the visible model surface as a placement guide; it does not understand hair or clothing as anatomy. For the most accurate 3D result, do a front pass and a side-depth pass. Right-side landmarks can be placed manually after mirroring.</p>
+          </div>
           <label class="field-label">Rig preset<select id="rigPreset"><option value="human">Humanoid — full body + fingers</option><option value="quadruped">Quadruped — four legs + tail</option><option value="bird">Bird — wings + legs</option><option value="spider">Spider — eight legs</option><option value="serpent">Serpent — spine chain</option><option value="simple">Simple — root + spine</option></select></label>
           <div class="button-row"><button id="autoRigBtn" class="primary-btn">Create / rebuild rig</button><button id="bindBtn">Bind skin</button></div>
           <div class="button-row"><button id="resetRigBtn">Reset rig</button><button id="restPoseBtn">Rest pose</button><button id="rigXrayBtn" class="active">X-ray</button></div>
@@ -116,6 +138,8 @@
           <div class="section-label section-gap">HAND / BONE UTILITIES</div>
           <div class="button-row"><button id="autoHandsBtn">Select palm bones</button><button id="selectBoneBtn">Select bone</button></div>
           <label class="field-label">Bone list<select id="boneList"><option value="">No rig yet</option></select></label>
+          <div class="button-row"><button id="selectSkeletonBtn">Select entire skeleton</button><button id="centerRigBtn">Centre rig root</button></div>
+          <div class="help-text">Select entire skeleton attaches the move gizmo to Root so every bone moves together. Before binding this moves the skeleton relative to the mesh; after binding it moves the skinned character.</div>
           <div class="button-row"><button id="boneLabelsBtn" class="active">Bone labels: On</button><button id="renameBoneBtn">Rename</button><button id="deleteBoneBtn" class="danger-btn">Delete bone</button></div>
           <div class="notice">Tap any gold joint marker or blue bone segment. Its anatomical name and exact rig-bone name will appear beside it in the viewport. Use the Bone list when a joint is difficult to tap.</div>
           <div class="section-label section-gap">BONE POSITION</div>

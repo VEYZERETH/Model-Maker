@@ -17,7 +17,12 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 ### Rigging
 - Starting presets for humanoid, quadruped, bird, spider, serpent and simple rigs.
 - Local geometry scan that suggests a rig type. It is a shape heuristic, not semantic AI.
+- **Guided Whole-Body Rigging:** place named anatomical landmarks by tapping the model, or trace a torso, arm or leg chain in one continuous stroke. Front view stores width/height (X/Y); Side view refines depth (Z). Guided landmark data is saved inside the character's project data, independently of the generated skeleton.
+- Optional mesh-surface targeting for guided taps and traces. If a character has separate body, hair and clothing meshes, choose the body mesh; if it is one combined mesh, use all visible surfaces. This is object selection, not AI anatomy recognition.
+- Automatic left-to-right landmark mirroring with optional individual right-side corrections, per-landmark undo, clear-selected/clear-all, visible landmark preview markers and a pre-bind skeleton validation check.
+- Build the guided landmarks into the full Humanoid hierarchy. Intermediate thigh, shin and hand-base bones are interpolated between the landmarks; the regular finger chains remain available for the later finger-trace workflow.
 - Blender-style octahedral bone segments, joint markers, X-ray display, bone list, direct bone selection, frame bone and numeric XYZ positioning. Tap a joint or bone to show a viewport label with its anatomical location and exact rig-bone name; the label follows the selected bone as the view moves.
+- **Select entire skeleton** attaches the transform gizmo to Root so all descendants move together. **Centre rig root** places Root near the centre of the model's feet before binding. After binding, moving Root moves the complete skinned character.
 - Automatic proximity-based skin weights, bind, rest pose, weight normalization, brush-based weight add/remove and a test bend.
 - Humanoid preset includes a palm and five starter finger chains per hand.
 - **Guided finger trace:** bind the humanoid rig, choose the hand side and finger, tap **Trace finger**, then drag one stroke from the palm/base along that finger to its tip. The app refines the three-segment chain and paints nearby vertices onto that chain. Retracing the same finger updates its existing chain rather than making duplicate bones.
@@ -39,16 +44,21 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 5. Add a material or image texture. Image textures require UV coordinates.
 6. Save a project backup before large edits.
 
-### Rig a character and fingers
-1. Import a character mesh or add the practice mannequin. Select the top-level model.
-2. Open **Rig**. Use **Analyze model shape** as a suggestion, then choose **Humanoid** for a person.
-3. Tap **Create / rebuild rig**. Inspect the bone dots and octahedral bone segments; move any misplaced joints before binding.
-4. Tap joints to inspect their anatomical labels and exact rig names. Use the Bone list if a marker is hard to tap; the floating label follows the selected bone.
-5. Tap **Bind skin**. This creates the skinned meshes and assigns an initial proximity-based weight distribution.
-6. For a finger, choose **Left/Right** and the finger name, then tap **Trace finger**.
-7. Zoom in so the finger is clearly visible. Drag from the palm end toward the fingertip in one continuous line. The gesture line appears over the viewport while you trace.
-8. Repeat for the other fingers that need refinement. Adjust selection width if too few or too many vertices are affected. Use **Test bend**, **Rest pose** and weight painting to inspect the result.
-9. Export GLB when the rig is ready. Keep a separate `.mmproj` backup too.
+### Guided whole-body rigging on a phone
+1. Import a character mesh or add the practice mannequin. Select the top-level model, open **Rig**, and download a `.mmproj` backup before major rigging work.
+2. In **Guided Whole-Body Rigging**, choose the target mesh surface. Use a separate body mesh if the character has separate hair/clothing parts; otherwise leave **All visible mesh surfaces**.
+3. Choose **Front view · X/Y**. Select a named landmark, tap **Place selected landmark**, then tap its position on the character. The app advances to the next missing required landmark after each successful tap. Repeat for Root, Hips, Spine, Chest, Neck, Head and the left-side joints.
+4. For depth, select the same landmark, choose **Side view · depth**, and tap its profile position. This updates Z while retaining its front-view X coordinate. Front placement and side-depth refinement are separate passes.
+5. Fast path: trace **Torso**, **Left arm** and **Left leg** with **Trace chain · Front**, then select each same chain again and use **Trace chain · Side** to refine depth. On phones, starting a tap/trace automatically collapses the Rig drawer to give the viewport the full screen; reopen Rig from the bottom navigation between strokes. Those three chains supply the 14 required landmarks. Alternatively choose and place individual landmarks by tap, or trace the right-side chains for asymmetric characters. A stroke proposes the intermediate landmark positions; it does not understand anatomical semantics.
+6. Leave **Mirror left-side landmarks to the right** enabled for a symmetrical first pass. Press **Mirror left → right now** to preview them, then select right-side landmarks individually to correct asymmetry if needed. Use **Undo last landmark** or clear controls if a tap was misplaced.
+7. When all 14 required landmarks are placed, press **Build guided skeleton**. The builder creates the full Humanoid skeleton and interpolates intermediate thigh, shin and hand-base bones. It does not create a final bound skin yet.
+8. Inspect **Front** and **Side** views. Tap **Check skeleton before binding** and review any warnings. Use **Select entire skeleton** to attach the gizmo to Root and move all bones together. **Centre rig root** is a pre-bind helper that puts Root near the model centre at the feet. Use the bone list and individual labels for smaller corrections.
+9. Only when the skeleton is positioned correctly, press **Bind skin**. Binding generates initial proximity-based weights. Save another backup after binding.
+10. For fingers, choose **Left/Right** and the finger name, then tap **Trace finger**. On phones the Rig drawer collapses automatically so the full hand stays visible. Zoom in and drag from the palm end toward the fingertip in one continuous line. The finger trace refines the three-segment chain and nearby weights. Repeat for the other fingers that need refinement.
+11. Use **Test bend**, **Rest pose** and weight painting to inspect deformation. Export GLB when ready and keep a separate `.mmproj` backup too.
+
+### Automatic rigging remains available
+The original **Create / rebuild rig** workflow and non-humanoid presets remain available for quick starting rigs. Guided Whole-Body Rigging is an additional Humanoid-specific workflow, not a replacement.
 
 ## Important limitations
 
@@ -57,6 +67,9 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 - Finger tracing is a **guided single-finger stroke**, not automatic recognition of every finger in an entire hand image. You choose the finger, then trace it. The palm and finger bones are created by the humanoid preset; the stroke refines the selected finger and its weights.
 - The trace follows visible mesh intersections. If the hand is occluded, turn the model to expose the finger and trace again. Very low-poly fingers may not have enough vertices to bend smoothly; subdivide the unrigged mesh before creating the rig.
 - The anatomy scan estimates shape from geometry. It can misclassify unusual, lying-down, fused or heavily stylized models. Treat its preset as a suggestion and inspect it before binding.
+- Guided Whole-Body Rigging does not infer anatomy from pixels. A tap/trace is a geometric surface guide; it cannot know that a surface is hair, clothing or skin. Choosing a separate body mesh improves targeting when the source has separate mesh parts. Joined single-mesh characters may still require careful tapping and manual bone correction.
+- Front and side passes are orthographic placement aids. The side pass updates depth and vertical alignment for the selected landmark/chain; it is not a full volumetric scan. Always inspect the built rig in both views, and treat the validation button as a geometric sanity check rather than an anatomy guarantee.
+- The guided builder currently generates a Humanoid rig. The other automatic presets remain unchanged. Finger tracing still happens after skin binding, while whole-body landmarking/tracing happens before binding.
 - OBJ and STL do not preserve rigging. Use GLB for a skinned character. OBJ import does not load a companion MTL file; GLB is preferred for materials and textures. Multi-file GLTF references may not resolve when imported from a single file picker; use GLB when possible.
 - TRELLIS.2 is a remote GPU service. Its availability, queue, free GPU allowance and output quality are outside this app's control. Start with a clear image of one isolated object and 512 resolution / 100k faces.
 - Local autosave stays in the current browser/device. It does not sync to GitHub. Download `.mmproj` backups regularly. Imported animation clips are not preserved in `.mmproj` backups; export a GLB when you need to keep an imported rig/animation asset together.

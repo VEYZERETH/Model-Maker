@@ -11,3 +11,17 @@
 .bone-name-tag strong{font-size:12px;line-height:1.2;text-transform:capitalize;}
 .bone-name-tag small{font-size:9px;line-height:1.35;color:#c2d0dc;}
 .bone-name-code{font-size:8px;color:#8fa8bd;overflow-wrap:anywhere;}
+
+
+/* Guided whole-body rig builder */
+.guided-rig-card{margin:14px 0 18px;padding:11px;border:1px solid #426079;border-radius:13px;background:linear-gradient(150deg,#182b3b,#14212d);}
+.guided-rig-card>.section-label{color:#f0bd78;margin-bottom:7px;}
+.guided-copy,.guided-footnote{font-size:10px;line-height:1.5;color:#b4c6d5;margin:4px 0 10px;}
+.guided-footnote{color:#92a8ba;margin-top:9px;}
+.guided-check{display:flex;align-items:center;gap:8px;margin:11px 1px;font-size:10px;color:#e2eaf1;}
+.guided-check input{accent-color:#e8ad61;width:17px;height:17px;}
+.guided-rig-card .notice{margin-top:9px;}
+.guided-rig-card button{font-size:10px;}
+
+.guided-rig-card .validation-ok{border-color:#397b61;background:#132d26;color:#b8e9d2;}
+.guided-rig-card .validation-warn{border-color:#8b6b3f;background:#302719;color:#f2d5a6;}

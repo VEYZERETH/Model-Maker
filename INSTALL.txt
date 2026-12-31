@@ -2,7 +2,7 @@ MODEL MAKER STUDIO — FULL REPLACEMENT INSTALL
 
 This is the complete replacement front end for the VEYZERETH/Model-Maker repository. It is NOT the earlier trellis.js or recovery patch.
 
-1. Download Model-Maker-Studio-Labeled-Bone-Update.zip.
+1. Download Model-Maker-Studio-Guided-Whole-Body-Rigging.zip.
 2. Extract the ZIP on your phone or computer.
 3. Open VEYZERETH/Model-Maker on GitHub, on the main branch.
 4. Upload the extracted files to the repository ROOT (not into a new nested folder).

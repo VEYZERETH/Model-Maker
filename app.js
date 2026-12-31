@@ -108,8 +108,8 @@ function updateBoneLabelPosition(){
 function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
 function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
 function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;if(rig.model!==selected){rig.setModel(selected);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}
-  refreshSceneTree();updateViewportMode();}
-function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
+  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();}
+function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.guidedPlacementMode?'Place landmark':rig.guidedTracing?'Body trace':rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
 function boneAnatomyInfo(name){
   const raw=String(name||'Bone');
@@ -164,18 +164,19 @@ $('#undoBtn').onclick=()=>restoreHistory(historyIndex-1);$('#redoBtn').onclick=(
 // Pointer interactions. OrbitControls gets normal gestures; trace/sculpt modes intercept them.
 let pointerStart=null,raycaster=new THREE.Raycaster();
 renderer.domElement.addEventListener('pointerdown',e=>{
-  if(rig.tracing){e.preventDefault();e.stopImmediatePropagation();rig.pointerDown(e);return;}
+  if(rig.guidedPlacementMode){e.preventDefault();e.stopImmediatePropagation();if(e.isPrimary&&e.button===0){try{const placed=rig.placeGuidedLandmarkFromScreen(e.clientX,e.clientY);const next=rig.nextMissingGuidedLandmark();if(rig.guidedProgress().missing.length)$('#guidedLandmark').value=next;updateGuidedProgress();pushHistory();queueAutosave();toast(`Placed ${placed.id}. ${placed.progress.placed}/${placed.progress.total} required landmarks complete.`);}catch(err){toast(err.message||'Landmark placement failed.');}}return;}
+  if(rig.capturingStroke){e.preventDefault();e.stopImmediatePropagation();rig.pointerDown(e);return;}
   if(weightPaintMode!=='off'&&selected){e.preventDefault();e.stopImmediatePropagation();weightPaintPointer=e.pointerId;try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}weightPaintAt(e);return;}
   if(sculptMode!=='off'&&selected){e.preventDefault();e.stopImmediatePropagation();sculptPointer=e.pointerId;sculptLastAt=0;try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}sculptAt(e);return;}
   pointerStart={id:e.pointerId,x:e.clientX,y:e.clientY};
 },true);
 renderer.domElement.addEventListener('pointermove',e=>{
-  if(rig.tracing){e.preventDefault();e.stopImmediatePropagation();rig.pointerMove(e);return;}
+  if(rig.capturingStroke){e.preventDefault();e.stopImmediatePropagation();rig.pointerMove(e);return;}
   if(weightPaintPointer===e.pointerId){e.preventDefault();e.stopImmediatePropagation();weightPaintAt(e);return;}
   if(sculptPointer===e.pointerId){e.preventDefault();e.stopImmediatePropagation();sculptAt(e);return;}
 },true);
 renderer.domElement.addEventListener('pointerup',async e=>{
-  if(rig.tracing){e.preventDefault();e.stopImmediatePropagation();await rig.pointerUp(e);updateViewportMode();pushHistory();queueAutosave();return;}
+  if(rig.capturingStroke){e.preventDefault();e.stopImmediatePropagation();await rig.pointerUp(e);if(rig.guidedProgress().missing.length)$('#guidedLandmark').value=rig.nextMissingGuidedLandmark();updateViewportMode();updateGuidedProgress();pushHistory();queueAutosave();return;}
   if(weightPaintPointer===e.pointerId){e.preventDefault();e.stopImmediatePropagation();weightPaintPointer=null;orbit.enabled=true;lastWeightPaintAt=0;pushHistory();queueAutosave();return;}
   if(sculptPointer===e.pointerId){sculptPointer=null;sculptLastAt=0;pushHistory();queueAutosave();return;}
   if(!pointerStart||pointerStart.id!==e.pointerId)return;const moved=Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y);pointerStart=null;if(moved>6||transform.dragging)return;
@@ -183,7 +184,7 @@ renderer.domElement.addEventListener('pointerup',async e=>{
   if(rig.pickMarker(raycaster)){updateBoneFields(rig.selectedBone);updateViewportMode();return;}
   const hits=raycaster.intersectObjects(world.children,true);if(hits.length){const obj=topLevelOf(hits[0].object);selectObject(obj);}else selectObject(null);
 },true);
-renderer.domElement.addEventListener('pointercancel',e=>{if(rig.tracing){rig.cancelTrace();updateViewportMode();}if(weightPaintPointer===e.pointerId){weightPaintPointer=null;orbit.enabled=true;}if(sculptPointer===e.pointerId){sculptPointer=null;sculptLastAt=0;}pointerStart=null;},true);
+renderer.domElement.addEventListener('pointercancel',e=>{if(rig.capturingStroke||rig.guidedPlacementMode){rig.cancelTrace();rig.cancelGuidedPlacement();updateViewportMode();}if(weightPaintPointer===e.pointerId){weightPaintPointer=null;orbit.enabled=true;}if(sculptPointer===e.pointerId){sculptPointer=null;sculptLastAt=0;}pointerStart=null;},true);
 
 // --- Object numeric fields and edits ---
 $('#objectName').addEventListener('change',e=>{if(selected){selected.name=e.target.value.trim()||'Object';refreshSceneTree();pushHistory();queueAutosave();}});
@@ -228,8 +229,11 @@ $$('[data-light]').forEach(b=>b.onclick=()=>{const v=b.dataset.light;switch(v){c
 // --- Camera, panels and viewport controls ---
 $('#gridBtn').onclick=()=>{gridOn=!gridOn;grid.visible=gridOn;$('#gridBtn').classList.toggle('active',gridOn);};
 $('#cameraMenuBtn').onclick=()=>$('#cameraMenu').classList.toggle('hidden');
-$$('[data-view]').forEach(b=>b.onclick=()=>{const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));switch(b.dataset.view){case'front':camera.position.set(c.x,c.y,c.z+distance);break;case'side':camera.position.set(c.x+distance,c.y,c.z);break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');});
+let currentCameraView='perspective';
+function setCameraView(view){const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));currentCameraView=view;switch(view){case'front':camera.position.set(c.x,c.y,c.z+distance);rig.setGuidedPlane('front');break;case'side':camera.position.set(c.x+distance,c.y,c.z);rig.setGuidedPlane('side');break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);rig.setGuidedPlane('perspective');}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');if(typeof updateGuidedProgress==='function')updateGuidedProgress();}
+$$('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
 function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};$('#panelTitle').textContent=titles[name][0];$('#panelSubtitle').textContent=titles[name][1];$('#inspector').classList.add('open');}
+function collapsePanelForViewportGesture(){if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');}
 $$('[data-open-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.openPanel));$('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');$('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclick=()=>$('#helpDialog').close();
 
@@ -277,17 +281,38 @@ $$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset
 $('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
 $('#playImportedAnimationBtn').onclick=()=>{const clips=selected?(importedClips.get(selected)||[]):[],clip=clips[Number($('#importedAnimation').value)];if(!clip)return toast('Choose an imported animation clip first.');playAnimationClip(selected,clip);};
 
+// --- Guided whole-body rigging UI ---
+function updateGuidedProgress(){if(!$('#guidedProgress'))return;$('#guidedProgress').textContent=rig.guidedStatus();$('#guidedPlaceBtn').classList.toggle('active',rig.guidedPlacementMode);$('#guidedFrontBtn').classList.toggle('active',rig.guidedPlane==='front');$('#guidedSideBtn').classList.toggle('active',rig.guidedPlane==='side');}
+function refreshGuidedSurfaceOptions(){const sel=$('#guidedSurface');if(!sel)return;const previous=rig.guidedSurfaceUuid||'*';sel.replaceChildren(new Option('All visible mesh surfaces','*'),...rig.listGuidedSurfaces().map((m,i)=>new Option(`${m.name} · mesh ${i+1}`,m.uuid)));sel.value=[...sel.options].some(o=>o.value===previous)?previous:'*';}
+$('#guidedSurface').onchange=e=>{try{rig.setGuidedSurfaceTarget(e.target.value);}catch(err){toast(err.message);refreshGuidedSurfaceOptions();}};
+$('#guidedLandmark').onchange=e=>{try{rig.setGuidedLandmark(e.target.value);}catch(err){toast(err.message);}};
+$('#guidedFrontBtn').onclick=()=>{setCameraView('front');rig.setGuidedPlane('front');updateGuidedProgress();};
+$('#guidedSideBtn').onclick=()=>{setCameraView('side');rig.setGuidedPlane('side');updateGuidedProgress();};
+$('#guidedPlaceBtn').onclick=()=>{try{setWeightPaintMode('off');rig.beginGuidedPlacement($('#guidedLandmark').value);updateViewportMode();updateGuidedProgress();toast(`Tap the model to place ${$('#guidedLandmark').selectedOptions[0].text}.`);collapsePanelForViewportGesture();}catch(e){toast(e.message);}};
+$('#guidedCancelPlaceBtn').onclick=()=>{rig.cancelGuidedPlacement();updateViewportMode();updateGuidedProgress();};
+$('#guidedTraceFrontBtn').onclick=()=>{try{setWeightPaintMode('off');setCameraView('front');rig.beginGuidedTrace({chain:$('#guidedTraceChain').value,plane:'front'});updateViewportMode();toast('Draw one continuous stroke along the selected body chain.');collapsePanelForViewportGesture();}catch(e){toast(e.message);}};
+$('#guidedTraceSideBtn').onclick=()=>{try{setWeightPaintMode('off');setCameraView('side');rig.beginGuidedTrace({chain:$('#guidedTraceChain').value,plane:'side'});updateViewportMode();toast('Trace the same body chain from the side to refine its depth.');collapsePanelForViewportGesture();}catch(e){toast(e.message);}};
+$('#guidedMirrorBtn').onclick=()=>{try{const n=rig.mirrorGuidedLandmarks();updateGuidedProgress();pushHistory();queueAutosave();toast(`Mirrored ${n} landmarks. You can correct right-side landmarks individually.`);}catch(e){toast(e.message);}};
+$('#guidedBuildBtn').onclick=()=>{try{const count=rig.buildFromGuided({mirror:$('#guidedMirrorToggle').checked});rig.cancelGuidedPlacement();updateViewportMode();updateGuidedProgress();pushHistory();queueAutosave();toast(`Guided skeleton built: ${count} bones. Select entire skeleton to reposition it.`);}catch(e){toast(e.message);}};
+$('#guidedValidateBtn').onclick=()=>{try{const result=rig.validateRigPreview();const el=$('#guidedValidation');el.textContent=result.ok?`PASS · ${result.checks.join(' · ')}. Inspect front and side views before binding.`:`REVIEW REQUIRED · ${result.issues.join(' · ')}. Correct these items, then check again.`;el.classList.toggle('validation-ok',result.ok);el.classList.toggle('validation-warn',!result.ok);toast(result.ok?'Rig check passed. Still inspect the mesh deformation after binding.':'Rig check found items to inspect.');}catch(e){toast(e.message);}};
+$('#guidedUndoBtn').onclick=()=>{try{rig.undoGuidedLandmark();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#guidedClearOneBtn').onclick=()=>{try{rig.clearGuidedLandmark($('#guidedLandmark').value);updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#guidedClearAllBtn').onclick=()=>{if(!confirm('Clear all saved guided landmarks for this character?'))return;try{rig.clearAllGuidedLandmarks();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#selectSkeletonBtn').onclick=()=>{try{const root=rig.selectWholeSkeleton();transform.setMode('translate');$$('[data-mode]').forEach(x=>x.classList.toggle('selected',x.dataset.mode==='translate'));transformMode='translate';updateBoneFields(root);toast(rig.bound?'Whole character root selected. Move it to move the skinned character.':'Whole skeleton selected. Move it to position all bones together.');}catch(e){toast(e.message);}};
+$('#centerRigBtn').onclick=()=>{try{const root=rig.centerSkeletonRoot();transform.setMode('translate');$$('[data-mode]').forEach(x=>x.classList.toggle('selected',x.dataset.mode==='translate'));transformMode='translate';updateBoneFields(root);pushHistory();queueAutosave();toast('Root centred near the feet; all bones moved with it.');}catch(e){toast(e.message);}};
+refreshGuidedSurfaceOptions();updateGuidedProgress();
+
 // --- Rig UI ---
 
 $('#scanAnatomyBtn').onclick=()=>{try{if(!selected)throw new Error('Select a model first.');const result=scanAnatomy(selected),preset={human:'human',animal:'quadruped',bird:'bird',spider:'spider',serpent:'serpent',creature:'simple'}[result.type]||'simple';$('#rigPreset').value=preset;$('#anatomyStatus').textContent=`${result.label} suggestion · ${result.confidence}% geometric confidence. ${result.reason} Dimensions: ${result.dimensions.x} × ${result.dimensions.y} × ${result.dimensions.z}. ${result.warning}`;toast(`Suggested ${result.label} rig. Review the preset, then create it.`);}catch(e){$('#anatomyStatus').textContent=e.message;toast(e.message);}};
-$('#autoRigBtn').onclick=()=>{try{if(!selected)throw new Error('Select a character model first.');rig.setModel(selected);const count=rig.create($('#rigPreset').value);$('#boneList').value='';toast(`Starting rig created: ${count} bones.`);openPanel('rig');pushHistory();queueAutosave();}catch(e){toast(e.message);}};
-$('#bindBtn').onclick=()=>{try{rig.bind();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#autoRigBtn').onclick=()=>{try{if(!selected)throw new Error('Select a character model first.');rig.setModel(selected);const count=rig.create($('#rigPreset').value);$('#boneList').value='';updateGuidedProgress();toast(`Starting rig created: ${count} bones.`);openPanel('rig');pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#bindBtn').onclick=()=>{try{rig.bind();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#resetRigBtn').onclick=()=>{stopAnimation(true);const restored=rig.resetRig();if(restored){selectObject(restored);pushHistory();queueAutosave();}};
 $('#restPoseBtn').onclick=()=>{try{rig.restPose();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#rigXrayBtn').onclick=e=>{rig.setXray(!rig.xray);e.target.classList.toggle('active',rig.xray);};
 $('#handSide').onchange=e=>rig.pendingSide=e.target.value;$('#fingerName').onchange=e=>rig.pendingFinger=e.target.value;
 $('#fingerWidth').oninput=e=>{$('#fingerWidthOut').value=e.target.value+' px';rig.strokeWidth=+e.target.value;};
-$('#traceFingerBtn').onclick=()=>{try{setWeightPaintMode('off');rig.beginTrace({side:$('#handSide').value,finger:$('#fingerName').value,width:+$('#fingerWidth').value});updateViewportMode();toast('Drag from the finger base toward the fingertip.');}catch(e){toast(e.message);}};
+$('#traceFingerBtn').onclick=()=>{try{setWeightPaintMode('off');rig.beginTrace({side:$('#handSide').value,finger:$('#fingerName').value,width:+$('#fingerWidth').value});updateViewportMode();toast('Drag from the finger base toward the fingertip.');collapsePanelForViewportGesture();}catch(e){toast(e.message);}};
 $('#cancelTraceBtn').onclick=()=>{rig.cancelTrace();updateViewportMode();};
 $('#autoHandsBtn').onclick=()=>{if(!rig.bones.length)return toast('Create a humanoid rig first.');const left=rig.boneByName.get('LeftPalm'),right=rig.boneByName.get('RightPalm');if(left)rig.selectBone(left);else if(right)rig.selectBone(right);toast('Both palm bones and the five starter finger chains are included in the humanoid preset. Trace any finger to refine it.');};
 $('#selectBoneBtn').onclick=()=>{const first=rig.bones.find(b=>/Palm|Hand/i.test(b.name))||rig.bones[0];if(first){rig.selectBone(first);updateBoneFields(first);$('#boneList').value=first.name;}else toast('Create a rig first.');};

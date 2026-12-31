@@ -16,3 +16,19 @@
 - Added a Bone labels On/Off control in the Rig panel.
 - Bumped the service-worker cache version so deployed browsers fetch the updated interface.
 - Bone labels work with both viewport marker selection and the Bone list.
+
+
+## Major update — Guided Whole-Body Rigging
+
+- Added named landmark placement by tap with front-view X/Y and side-view depth passes.
+- Added guided centreline, arm and leg tracing to propose named joints along complete body chains.
+- Added optional mesh-surface targeting to help avoid hair/clothing meshes when the source character has separate parts.
+- Added left-to-right mirroring, optional right-side corrections, landmark preview dots, per-landmark undo and clear controls.
+- Added Guided Humanoid build, pre-bind validation checks, Root-based whole-skeleton selection and a pre-bind centre-root helper. The validation summary now reports how many landmarks received side-depth refinement.
+- Guided landmarks are stored in the selected character's user data and therefore travel with local autosave and `.mmproj` project serialization.
+- Preserved the automatic presets, individual bone editing, X-ray, bone labels, binding, finger tracing, weight tools, animation previews and export workflow. On phones, placement and tracing automatically collapse the Rig drawer so the viewport remains unobstructed.
+- Bumped the service-worker cache to v5 so deployed browsers fetch the updated app shell.
+
+## Scope and verification
+
+Guided placements are surface-raycast geometry guides, not semantic AI or volumetric anatomy detection. Front and side passes together improve 3D placement but must still be inspected. JavaScript syntax, UI element references, and archive integrity were checked. A live browser/Android runtime test was not available in this build session.

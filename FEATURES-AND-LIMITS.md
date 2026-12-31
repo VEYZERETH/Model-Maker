@@ -26,3 +26,15 @@
 The legacy 2.5D photo-cutout/relief builder and MediaPipe photo-pose estimator from the previous app are not part of this clean rebuild; the TRELLIS.2 image-to-3D route remains.
 
 A finger trace creates/refines three connected bone segments. It does not increase mesh resolution automatically. If the finger barely has any vertices, no weighting algorithm can make it bend smoothly without additional topology.
+
+
+## Guided Whole-Body Rigging (new)
+
+- Tap named landmarks in Front view for X/Y placement, then use Side view to refine Z depth.
+- Trace the torso centreline, either arm or either leg in Front and Side passes. The app samples the visible target mesh and interpolates named landmarks along the traced path.
+- Choose all visible mesh surfaces or a separate body mesh where available.
+- Mirror left-side landmarks to the right, then optionally place right-side corrections.
+- Preview guide markers, undo the most recent landmark edit, clear one/all landmarks, build a Humanoid skeleton and run geometric pre-bind checks.
+- Select the entire skeleton by selecting Root; the transform gizmo moves all descendants together. Centre rig root is intended for pre-bind alignment.
+
+Limitations: geometry-only tracing does not understand anatomy, hair, clothes or internal bone centres. Front and Side passes are 2.5D guides whose resulting 3D joints require visual inspection. The guided builder targets the Humanoid preset; other rig presets continue to use automatic creation.

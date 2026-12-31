@@ -1,4 +1,4 @@
-const CACHE='model-maker-studio-v4';
+const CACHE='model-maker-studio-v5';
 const CORE=['./','./index.html','./styles.css','./app.js','./rig.js','./trellis.js','./anatomy.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(CORE);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('model-maker-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})()));
