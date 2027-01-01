@@ -772,7 +772,37 @@ requestAnimationFrame(animate);
 // --- Add buttons and initial project recovery ---
 $('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
 $('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
-$('[data-kit]').forEach(b=>b.onclick=()=>{const obj=buildKit(b.dataset.kit);obj.position.y=0;if(obj.userData.rigPreferredPreset){$('#rigPreset').value=obj.userData.rigPreferredPreset;$('#guidedRigTarget').value=obj.userData.rigPreferredPreset;}registerObject(obj);frameObject(obj);});
+function createKitFromButton(name){
+  try{
+    const object=buildKit(name);
+    if(!object||!object.isObject3D)throw new Error('The character builder returned no 3D object.');
+    object.visible=true;
+    object.position.set(0,0,0);
+    if(object.userData.rigPreferredPreset){
+      $('#rigPreset').value=object.userData.rigPreferredPreset;
+      $('#guidedRigTarget').value=object.userData.rigPreferredPreset;
+    }
+    registerObject(object);
+    world.updateMatrixWorld(true);
+    frameObject(object);
+    openPanel('object');
+    if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');
+    setStatus(`${object.name} created`);
+    toast(`${object.name} created and framed in the viewport. Open Rig to add its skeleton.`);
+    return object;
+  }catch(error){
+    console.error('Model Maker create-kit error:',error);
+    toast(`Could not create ${name}: ${error?.message||'unknown error'}`);
+    setStatus('Character creation failed');
+    return null;
+  }
+}
+document.addEventListener('click',event=>{
+  const button=event.target?.closest?.('[data-kit]');
+  if(!button)return;
+  event.preventDefault();
+  createKitFromButton(button.dataset.kit);
+});
 $('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');
 
