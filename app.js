@@ -86,7 +86,37 @@ function buildMannequin(){const g=new THREE.Group();g.name='Practice Mannequin';
   for(const s of [-1,1]){part(new CapsuleGeometry(.075,.3,6,12),cloth,[s*.27,1.42,0],[0,0,s*.2]);part(new CapsuleGeometry(.065,.28,6,12),skin,[s*.47,1.17,.01],[0,0,s*.32]);part(new SphereGeometry(.085,14,10),skin,[s*.59,1.02,.03]);for(let f=0;f<5;f++){const x=s*(.54+(f-2)*.035);part(new CapsuleGeometry(.018,.09,4,8),skin,[x,.92,.04+Math.abs(f-2)*.008],[0,0,s*.04]);}
     part(new CapsuleGeometry(.09,.42,6,12),cloth,[s*.13,.72,0]);part(new CapsuleGeometry(.075,.38,6,12),dark,[s*.13,.32,0]);part(new BoxGeometry(.18,.1,.32),dark,[s*.13,.07,.07]);}
   return g;}
-function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();default:return buildCrate();}}
+function buildGylphBlockCharacter(){
+  const g=new THREE.Group();g.name='GYLPH Block Character';
+  const body='#d3dbe6',joint='#aab8c8',dark='#172330',face='#070d16',accent='#7d9ab5';
+  const box=(name,size,pos,color=body,rot=[0,0,0],bevel=.025)=>{
+    const part=mesh(new RoundedBoxGeometry(size[0],size[1],size[2],2,bevel),color,name);
+    part.position.set(pos[0],pos[1],pos[2]);part.rotation.set(rot[0],rot[1],rot[2]);g.add(part);return part;
+  };
+  // Neutral A/T hybrid pose, feet on y=0, local +Z is the face direction.
+  box('Pelvis',[.46,.27,.32],[0,.91,0],joint);
+  box('Torso_Lower',[.52,.34,.31],[0,1.20,0],body);
+  box('Chest',[.68,.36,.34],[0,1.49,0],body);
+  box('Neck',[.18,.16,.18],[0,1.75,0],joint,.0);
+  box('Head',[.43,.43,.37],[0,1.96,0],body);
+  for(const side of [-1,1]){
+    const tag=side<0?'Left':'Right';
+    box(`${tag}_Shoulder`,[.23,.23,.27],[side*.37,1.52,0],joint,[0,0,side*.08]);
+    box(`${tag}_UpperArm`,[.35,.19,.22],[side*.52,1.40,0],body,[0,0,side*-.12]);
+    box(`${tag}_LowerArm`,[.31,.17,.20],[side*.79,1.25,.01],joint,[0,0,side*-.12]);
+    box(`${tag}_Hand`,[.22,.13,.24],[side*.99,1.19,.035],body);
+    box(`${tag}_UpperLeg`,[.25,.48,.27],[side*.15,.68,0],body);
+    box(`${tag}_LowerLeg`,[.23,.43,.25],[side*.15,.245,0],joint);
+    box(`${tag}_Foot`,[.27,.14,.43],[side*.15,.08,.105],body);
+  }
+  // Basic original face. Model Maker's face variants can replace this later.
+  box('Eye_Left',[.075,.055,.025],[-.105,2.005,.197],face);
+  box('Eye_Right',[.075,.055,.025],[.105,2.005,.197],face);
+  box('Mouth_Neutral',[.14,.022,.025],[0,1.875,.198],accent);
+  g.userData.modelMakerObject=true;g.userData.gylphBlockStarter=true;
+  return g;
+}
+function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();case'gylphBlock':return buildGylphBlockCharacter();default:return buildCrate();}}
 
 // The selected-bone callout is a lightweight DOM label projected over the 3D viewport.
 let boneLabelsEnabled=true;
