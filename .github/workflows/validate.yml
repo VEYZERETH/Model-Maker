@@ -1,0 +1,65 @@
+name: Validate Model Maker source
+
+on:
+  push:
+    branches:
+      - main
+      - feature/gylph-block-rig-and-animation-kit
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Check JavaScript module syntax
+        run: |
+          set -e
+          for file in app.js rig.js anatomy.js trellis.js; do
+            echo "Checking $file"
+            node --input-type=module --check < "$file"
+          done
+      - name: Verify key new UI hooks
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const html = readFileSync('index.html', 'utf8');
+          const app = readFileSync('app.js', 'utf8');
+          const rig = readFileSync('rig.js', 'utf8');
+          const required = [
+            'guidedRigTarget',
+            'data-fx-preset="bladeSlash"',
+            'data-fx-preset="impactBurst"',
+            'data-fx-preset="groundSlam"',
+            'data-pose="Jump"',
+            'data-pose="Fall"',
+            'data-pose="Landing"',
+            'data-pose="Slash"',
+            'data-pose="Dash"',
+            'data-pose="Hit"',
+            'data-pose="Cast"'
+          ];
+          const missing = required.filter((item) => !html.includes(item));
+          if (missing.length) {
+            console.error('Missing UI hooks:', missing.join(', '));
+            process.exit(1);
+          }
+          if (!app.includes("preset:$('#guidedRigTarget').value")) {
+            throw new Error('Guided rig target is not connected to the builder.');
+          }
+          if (!rig.includes("if(preset==='gylphBlock')")) {
+            throw new Error('GYLPH block rig preset was not found.');
+          }
+          console.log('Model Maker guided rig, animation and FX hooks are present.');
+          NODE
