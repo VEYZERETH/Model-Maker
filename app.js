@@ -289,7 +289,7 @@ function makeFxPreset(kind){
     group.add(part);
     const end=[position[0]+delta[0],position[1]+delta[1],position[2]+delta[2]];
     const q0=part.quaternion.clone();
-    const q1=part.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0]+delta[3],rotation[1]+delta[4],rotation[2]+delta[5])));
+    const q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0]+delta[3],rotation[1]+delta[4],rotation[2]+delta[5]));
     tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,[0,config.duration*.42,config.duration],[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
     const qValues=[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w];
     tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,[0,config.duration*.42,config.duration],[...qValues.slice(0,4),...qValues.slice(4,8),...qValues.slice(8,12)]));
