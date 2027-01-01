@@ -44,6 +44,8 @@ jobs:
             'value="gylphSnakefolk"',
             'value="gylphDraconic"',
             'data-kit="gylphBlock"',
+            'data-kit="gylphBlockFemale"',
+            'data-kit="gylphVanguard"',
             'data-fx-preset="bladeSlash"',
             'data-fx-preset="impactBurst"',
             'data-fx-preset="groundSlam"',
@@ -66,6 +68,11 @@ jobs:
           if (!app.includes('function buildGylphBlockCharacter()') || !app.includes("case'gylphBlock':return buildGylphBlockCharacter()")) {
             throw new Error('GYLPH block starter model is not wired into Create.');
           }
+          for (const builder of ['buildClassicBlockHuman','buildGylphBlockFemale','buildGylphVanguardArmour']) {
+            if (!app.includes(`function ${builder}`)) throw new Error(`Missing character builder: ${builder}`);
+          }
+          if (!app.includes('rigPreferredPreset')) throw new Error('Starter models do not advertise their recommended rig.');
+          if (!app.includes("$('#rigPreset').value=obj.userData.rigPreferredPreset")) throw new Error('Starter creation does not select the compatible rig preset.');
           if (!app.includes('function makeFxPreset(kind)')) {
             throw new Error('Animated FX asset builder was not found.');
           }
