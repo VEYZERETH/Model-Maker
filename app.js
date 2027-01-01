@@ -267,6 +267,71 @@ $('#aiImage').onchange=e=>{aiFile=e.target.files[0]||null;$('#aiFileName').textC
 $('#clearTokenBtn').onclick=()=>{$('#hfToken').value='';toast('Token cleared from the page.');};
 $('#generateAiBtn').onclick=async()=>{const token=$('#hfToken').value.trim();if(!aiFile)return toast('Choose a reference image first.');if(!token)return toast('Paste a Hugging Face read token first.');const btn=$('#generateAiBtn'),status=$('#aiProgress');btn.disabled=true;try{const file=await generateTrellis2({file:aiFile,token,resolution:$('#aiResolution').value,decimationTarget:+$('#aiFaces').value,textureSize:+$('#aiTexture').value,onProgress:m=>{status.textContent=m;setStatus(m);}});status.textContent='Loading generated GLB…';await import3D(file);status.textContent='Generated model added. Inspect topology and scale before editing or rigging.';aiFile=null;$('#aiImage').value='';$('#aiFileName').textContent='No image selected';}catch(e){console.error(e);status.textContent=e.message||'Generation failed.';toast('TRELLIS.2: '+(e.message||'generation failed'));}finally{btn.disabled=false;}};
 
+// --- Low-poly animated FX asset presets ---
+function makeFxPreset(kind){
+  const config={
+    bladeSlash:{name:'FX_BladeSlash',duration:.62},
+    impactBurst:{name:'FX_ImpactBurst',duration:.82},
+    groundSlam:{name:'FX_GroundSlam',duration:.9}
+  }[kind];
+  if(!config)throw new Error('Choose a supported FX preset.');
+  const group=new THREE.Group();group.name=config.name;
+  const tracks=[];
+  const addPart=(name,geometry,color,position,rotation,scale,delta)=>{
+    const part=mesh(geometry,color,name);
+    const mat=part.material;
+    mat.emissive=new THREE.Color(color);
+    mat.emissiveIntensity=.65;
+    mat.roughness=.28;
+    part.position.set(...position);
+    part.rotation.set(...rotation);
+    part.scale.set(...scale);
+    group.add(part);
+    const end=[position[0]+delta[0],position[1]+delta[1],position[2]+delta[2]];
+    const q0=part.quaternion.clone();
+    const q1=part.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0]+delta[3],rotation[1]+delta[4],rotation[2]+delta[5])));
+    tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,[0,config.duration*.42,config.duration],[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
+    const qValues=[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w];
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,[0,config.duration*.42,config.duration],[...qValues.slice(0,4),...qValues.slice(4,8),...qValues.slice(8,12)]));
+    tracks.push(new THREE.VectorKeyframeTrack(`${name}.scale`,[0,config.duration*.72,config.duration],[...scale,scale[0]*.58,scale[1]*.58,scale[2]*.58,.001,.001,.001]));
+    return part;
+  };
+
+  if(kind==='bladeSlash'){
+    for(let i=0;i<5;i++){
+      const t=i/4;
+      addPart(`SlashBlade_${i+1}`,new THREE.BoxGeometry(.62-t*.12,.035,.075),i%2?'#8c43ed':'#ed315f',
+        [(t-.5)*.72,.08+Math.sin(t*Math.PI)*.15,.08],
+        [0,0,(t-.5)*.72],[1,1,1],[(t-.5)*.3,.12,0,0,0,(t-.5)*.35]);
+    }
+    addPart('SlashFlash',new THREE.SphereGeometry(.12,10,8),'#f7b7ff',[0,.08,.04],[0,0,0],[1,1,1],[0,.14,0,0,0,0]);
+  }else if(kind==='impactBurst'){
+    addPart('ImpactCore',new THREE.IcosahedronGeometry(.17,1),'#f4d5ff',[0,0,0],[0,0,0],[1,1,1],[0,.2,0,0,0,0]);
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI*2,spread=.72+(i%3)*.16;
+      addPart(`ImpactShard_${i+1}`,new THREE.ConeGeometry(.09,.42+(i%2)*.1,5),i%2?'#a23cf0':'#f2386c',
+        [Math.cos(a)*.12,Math.sin(a)*.12,.02],[Math.PI/2,0,a],[1,1,1],
+        [Math.cos(a)*spread,Math.sin(a)*spread,.12,Math.cos(a)*.3,Math.sin(a)*.3,1.3]);
+    }
+  }else{
+    addPart('ShockwaveRing',new THREE.TorusGeometry(.42,.035,6,28),'#9b55ed',[0,.02,0],[Math.PI/2,0,0],[1,1,1],[0,0,0,0,0,0]);
+    for(let i=0;i<8;i++){
+      const a=i/8*Math.PI*2;
+      addPart(`GroundShard_${i+1}`,new THREE.ConeGeometry(.1,.4+(i%2)*.12,5),i%2?'#ef3c69':'#9142ec',
+        [Math.cos(a)*.34,.08,Math.sin(a)*.34],[0,0,-a],[1,1,1],
+        [Math.cos(a)*.7,.48,Math.sin(a)*.7,0,0,(i%2?1:-1)*1.2]);
+    }
+  }
+
+  const clip=new THREE.AnimationClip(config.name,config.duration,tracks);
+  registerObject(group,config.name);
+  importedClips.set(group,[clip]);
+  refreshImportedAnimations();
+  toast(`${config.name} created. Preview it, then export GLB to keep its animation.`);
+  playAnimationClip(group,clip);
+  return group;
+}
+
 // --- Animation preview and imported animation clips ---
 function refreshImportedAnimations(){const sel=$('#importedAnimation');if(!sel)return;const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}
 function playAnimationClip(root,clip){if(!root||!clip)return;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();action.setLoop(THREE.LoopRepeat,Infinity);action.play();toast(`Playing ${clip.name||'animation'}.`);}
@@ -428,7 +493,8 @@ function animate(now){requestAnimationFrame(animate);const delta=Math.min(animat
 requestAnimationFrame(animate);
 
 // --- Add buttons and initial project recovery ---
-$$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
+$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
+$('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
 $$('[data-kit]').forEach(b=>b.onclick=()=>{const obj=buildKit(b.dataset.kit);obj.position.y=b.dataset.kit==='mannequin'?0:0;registerObject(obj);frameObject(obj);});
 $('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');
