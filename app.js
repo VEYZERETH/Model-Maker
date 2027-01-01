@@ -285,7 +285,103 @@ $('#cameraMenuBtn').onclick=()=>$('#cameraMenu').classList.toggle('hidden');
 let currentCameraView='perspective';
 function setCameraView(view){const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));currentCameraView=view;switch(view){case'front':camera.position.set(c.x,c.y,c.z+distance);rig.setGuidedPlane('front');break;case'side':camera.position.set(c.x+distance,c.y,c.z);rig.setGuidedPlane('side');break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);rig.setGuidedPlane('perspective');}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');if(typeof updateGuidedProgress==='function')updateGuidedProgress();}
 $$('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
-function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
+function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],character:['Character workshop','Proportions, anatomy and modular parts'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
+function refreshCharacterShapeFields(){
+  const character=currentCharacter();
+  const ids={height:'shapeHeight',build:'shapeBuild',head:'shapeHead',arms:'shapeArms',legs:'shapeLegs'};
+  const notice=$('#characterShapeNotice');
+  const enabled=!!character?.userData?.modelMakerCharacter;
+  if(notice)notice.textContent=enabled
+    ? `${character.name} · proportions can be edited while the articulated rig stays attached.`
+    : 'Select a Model Maker R15 character in the viewport or Project tree to edit its proportions.';
+  for(const [key,id] of Object.entries(ids)){
+    const input=$('#'+id);if(!input)continue;
+    input.disabled=!enabled;
+    if(enabled)input.value=String(character.userData.modelMakerProportions?.[key]??1);
+    const output=input.parentElement?.querySelector('output');
+    if(output)output.textContent=(Number(input.value)||1).toFixed(2)+'×';
+  }
+}
+function readCharacterShapeControls(){
+  return {
+    height:Number($('#shapeHeight').value)||1,
+    build:Number($('#shapeBuild').value)||1,
+    head:Number($('#shapeHead').value)||1,
+    arms:Number($('#shapeArms').value)||1,
+    legs:Number($('#shapeLegs').value)||1
+  };
+}
+$(['#shapeHeight','#shapeBuild','#shapeHead','#shapeArms','#shapeLegs']).forEach(selector=>{
+  const input=$(selector);
+  input?.addEventListener('input',()=>{const out=input.parentElement?.querySelector('output');if(out)out.textContent=(Number(input.value)||1).toFixed(2)+'×';});
+});
+$('#applyCharacterShapeBtn').onclick=()=>{
+  try{
+    const character=currentCharacter();
+    if(!character)throw new Error('Select a Model Maker R15 character first.');
+    updateR15CharacterShape(character,readCharacterShapeControls());
+    if(rig.model===character){rig.captureRestPose();rig.createVisuals();}
+    character.updateMatrixWorld(true);refreshCharacterShapeFields();pushHistory();queueAutosave();
+    toast('Character proportions updated. Its named rig and joint connections were preserved.');
+  }catch(error){toast(error.message||'Could not update character proportions.');}
+};
+$('#resetCharacterShapeBtn').onclick=()=>{
+  try{
+    const character=currentCharacter();
+    if(!character)throw new Error('Select a Model Maker R15 character first.');
+    const defaults=character.userData.modelMakerCharacterStyle==='female'
+      ? {height:1,build:.94,head:.98,arms:.96,legs:.98}
+      : {height:1,build:1,head:1,arms:1,legs:1};
+    updateR15CharacterShape(character,defaults);
+    if(rig.model===character){rig.captureRestPose();rig.createVisuals();}
+    refreshCharacterShapeFields();pushHistory();queueAutosave();toast('Default character proportions restored.');
+  }catch(error){toast(error.message||'Could not reset character shape.');}
+};
+function addCharacterPartToCurrent(type){
+  const part=createCharacterPart(type);
+  const character=currentCharacter();
+  if(!character){
+    part.userData.modelMakerAccessoryRoot=true;
+    registerObject(part,'Character Part');
+    frameObject(part);
+    toast(part.name+' created as a standalone part. Select a character first to auto-attach future parts.');
+    return part;
+  }
+  const boneName=part.userData.characterTargetBone||'Hips';
+  let targetBone=null;
+  character.traverse(object=>{if(object.isBone&&object.name===boneName)targetBone=object;});
+  if(!targetBone)targetBone=character;
+  if(part.userData.modelMakerReplaceHead){
+    const old=[];
+    character.traverse(object=>{
+      if(object.isMesh&&['head','hair','face'].includes(object.userData?.characterRegion))old.push(object);
+    });
+    for(const object of old){object.parent?.remove(object);object.geometry?.dispose();}
+  }
+  part.userData.modelMakerAccessoryRoot=true;
+  part.position.set(0,0,0);part.quaternion.identity();part.scale.set(1,1,1);
+  targetBone.add(part);
+  character.updateMatrixWorld(true);
+  // Rescan once so newly added wing, tail and extra-arm bones enter the rig list.
+  if(rig.model===character){rig.remove();rig.setModel(character);}
+  selectObject(part);
+  refreshSceneTree();pushHistory();queueAutosave();
+  toast(`${part.name} attached to ${boneName}. Select it from Project to reposition or resize the part.`);
+  return part;
+}
+$('[data-character-part]').forEach(button=>{
+  button.addEventListener('click',()=>{try{addCharacterPartToCurrent(button.dataset.characterPart);}catch(error){console.error(error);toast(error.message||'Could not add character part.');}});
+});
+function setEditorLayout(desktop){
+  document.body.classList.toggle('desktop-layout',desktop);
+  const button=$('#desktopLayoutBtn');
+  if(button){button.textContent=desktop?'Mobile layout':'Desktop layout';button.classList.toggle('active',desktop);}
+  try{localStorage.setItem('modelMakerLayout',desktop?'desktop':'mobile');}catch{}
+  setTimeout(()=>{const width=viewport.clientWidth,height=viewport.clientHeight;renderer.setSize(width,height,false);camera.aspect=Math.max(.1,width/Math.max(1,height));camera.updateProjectionMatrix();orbit.update();},80);
+}
+$('#desktopLayoutBtn').onclick=()=>setEditorLayout(!document.body.classList.contains('desktop-layout'));
+try{setEditorLayout(localStorage.getItem('modelMakerLayout')==='desktop');}catch{setEditorLayout(false);}
+
 function collapsePanelForViewportGesture(){if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');}
 $$('[data-open-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.openPanel));$('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');$('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclick=()=>$('#helpDialog').close();
