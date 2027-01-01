@@ -615,11 +615,11 @@ function makeRigClip(name){
     qTrack(['Spine'],'x',[0,.012,0,-.012,0],t);
     qTrack(['Head'],'z',[0,.012,0,-.012,0],t);
   }else if(name==='Walk'||name==='Sprint'){
-    const sprint=name==='Sprint',stride=sprint?.52:.34,arm=sprint?.42:.27;
+    const sprint=name==='Sprint',stride=sprint ? .52 : .34,arm=sprint ? .42 : .27;
     const t=sprint?[0,.32,.64]:[0,.55,1.1];
     qTrack(L('UpperLeg'),'x',[stride,-stride,stride],t);
     qTrack(R('UpperLeg'),'x',[-stride,stride,-stride],t);
-    qTrack(L('LowerLeg'),'x',[0,sprint?.66:.46,0],t);
+    qTrack(L('LowerLeg'),'x',[0,sprint ? .66 : .46,0],t);
     qTrack(R('LowerLeg'),'x',[sprint?.66:.46,0,sprint?.66:.46],t);
     qTrack(['LeftShoulder'],'x',[-arm,arm,-arm],t);
     qTrack(['RightShoulder'],'x',[arm,-arm,arm],t);
@@ -716,7 +716,7 @@ function applyFxColour(color){
     if(!object.isMesh)return;
     const materials=Array.isArray(object.material)?object.material:[object.material];
     const next=materials.map(source=>{
-      const mat=source.clone();mat.color.set(color);mat.emissive.set(color);mat.emissiveIntensity=.42;mat.needsUpdate=true;return mat;
+      const mat=source.clone();if(mat.color)mat.color.set(color);if(mat.emissive){mat.emissive.set(color);mat.emissiveIntensity=.42;}mat.needsUpdate=true;return mat;
     });
     object.material=Array.isArray(object.material)?next:next[0];count++;
   });
