@@ -120,15 +120,16 @@ export class RigStudio {
       }
       if(preset==='gylphSnakefolk'||preset==='gylphDraconic'){
         const count=preset==='gylphSnakefolk'?8:5;
-        let parent='Hips';
+        make('TailRoot',V(c.x,y0+h*.40,c.z),'Hips');
+        let parent='TailRoot';
         for(let i=1;i<=count;i++){
           const t=i/count;
-          const name=preset==='gylphSnakefolk'? `Tail_${String(i).padStart(2,'0')}` : `Tail_${String(i).padStart(2,'0')}`;
+          const name=`Tail_${String(i).padStart(2,'0')}`;
           const point=preset==='gylphSnakefolk'
             ? V(c.x,y0+h*(.37-.27*t),c.z+d*.72*t)
             : V(c.x,y0+h*(.405-.20*t),zb-d*.28*t);
-          make(i===1?'TailRoot':name,point,parent);
-          parent=i===1?'TailRoot':name;
+          make(name,point,parent);
+          parent=name;
         }
       }
     }else if(preset==='simple'){
