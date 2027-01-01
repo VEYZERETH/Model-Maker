@@ -45,3 +45,12 @@ Guided placements are surface-raycast geometry guides, not semantic AI or volume
 - Added an original low-poly GYLPH block character starter in the Create panel.
 - Changed preview playback so Idle/Walk/Sprint loop while Wave, Jump, Fall, Landing and combat actions play once.
 - Added Model Maker GitHub Actions checks for module syntax and key new feature hooks.
+
+ 
+## Classic block avatars and Animation workspace
+- Rebuilt the male/female classic block Human starters with rounded R6-like proportions, layered hair, facial details, segmented limbs and curved C-grip hands; retained an armoured Vanguard example.
+- Added a dedicated Animate bottom tab. Moved character motion presets out of Rig.
+- Added a transform keyframe timeline for selected objects, with add/update/remove/clear keys, scrubbing, playback and clip saving.
+- Added Sprint preview and six colour-editable FX starters: slash, impact burst, ground slam, beam attack, energy orb and nova explosion.
+- Fixed single-element querySelector calls incorrectly used with forEach; this stopped panel/control initialization and is the reason the GYLPH Block card could appear to do nothing.
+- Bumped the service-worker cache to v9.
