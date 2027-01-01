@@ -157,7 +157,7 @@ function boneAnatomyInfo(name){
   const wing=raw.match(/^(Left|Right)Wing(Root|Mid|Tip)$/);
   if(wing){const stage={Root:'wing socket',Mid:'middle wing joint',Tip:'wing tip'}[wing[2]];return {title:`${wing[1]} ${stage}`,detail:'Wing extension bone · adjust to the shoulder-blade and wing-mesh line'};}
   if(raw==='TailRoot')return {title:'Tail root',detail:'Tail base · connects to the pelvis / lower torso'};
-  const tail=raw.match(/^Tail_(\\d{2})$/);
+  const tail=raw.match(/^Tail_(\d{2})$/);
   if(tail)return {title:`Tail segment ${Number(tail[1])}`,detail:'Tail extension bone · follows the lower-body or tail centreline'};
   const side=raw.startsWith('Left')?'Left':raw.startsWith('Right')?'Right':'';
   const sideWord=side?`${side} `:'';
