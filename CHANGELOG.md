@@ -65,3 +65,10 @@ Guided placements are surface-raycast geometry guides, not semantic AI or volume
 - R15 characters are recognised as already articulated; generic proximity-weight Bind Skin and finger trace are intentionally bypassed for this rig type.
 - Added Blockbench, Mesh Editor and Three.js Editor as optional external browser-tool links; these are not embedded into Model Maker.
 - Bumped offline service-worker cache to v11 and precached the new character workbench module.
+
+ 
+## R15 joint refinements
+- Adjusted the R15 base height closer to the 2.15 m target.
+- Increased upper-arm/shoulder and foot/ankle overlap to reduce visible seams while posing.
+- Narrowed finger segments slightly so individual digits remain separated instead of reading as a fused mitten.
+- Bumped installed-app cache to v12.
