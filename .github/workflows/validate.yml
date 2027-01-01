@@ -6,6 +6,7 @@ on:
       - main
       - feature/gylph-block-rig-and-animation-kit
       - feature/classic-block-characters-animation-workspace
+      - feature/fbx-blender-animation-interchange
   pull_request:
     branches:
       - main
