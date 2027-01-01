@@ -310,8 +310,7 @@ function readCharacterShapeControls(){
     legs:Number($('#shapeLegs').value)||1
   };
 }
-$(['#shapeHeight','#shapeBuild','#shapeHead','#shapeArms','#shapeLegs']).forEach(selector=>{
-  const input=$(selector);
+$('#shapeHeight,#shapeBuild,#shapeHead,#shapeArms,#shapeLegs').forEach(input=>{
   input?.addEventListener('input',()=>{const out=input.parentElement?.querySelector('output');if(out)out.textContent=(Number(input.value)||1).toFixed(2)+'×';});
 });
 $('#applyCharacterShapeBtn').onclick=()=>{
