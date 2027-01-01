@@ -34,10 +34,10 @@ A finger trace creates/refines three connected bone segments. It does not increa
 - Trace the torso centreline, either arm or either leg in Front and Side passes. The app samples the visible target mesh and interpolates named landmarks along the traced path.
 - Choose all visible mesh surfaces or a separate body mesh where available.
 - Mirror left-side landmarks to the right, then optionally place right-side corrections.
-- Preview guide markers, undo the most recent landmark edit, clear one/all landmarks, build a Humanoid skeleton and run geometric pre-bind checks.
+- Preview guide markers, undo the most recent landmark edit, clear one/all landmarks, build either a Detailed Humanoid or GYLPH race skeleton and run geometric pre-bind checks.
 - Select the entire skeleton by selecting Root; the transform gizmo moves all descendants together. Centre rig root is intended for pre-bind alignment.
 
-Limitations: geometry-only tracing does not understand anatomy, hair, clothes or internal bone centres. Front and Side passes are 2.5D guides whose resulting 3D joints require visual inspection. The guided builder targets the Humanoid preset; other rig presets continue to use automatic creation.
+Limitations: geometry-only tracing does not understand anatomy, hair, clothes or internal bone centres. Front and Side passes are 2.5D guides whose resulting 3D joints require visual inspection. The guided builder supports Detailed Humanoid, GYLPH Block, GYLPH Dwarf, GYLPH Angel, GYLPH Snakefolk and GYLPH Draconic targets. Other non-GYLPH rig presets continue to use automatic creation.
 
 
 ## GYLPH block-character pipeline
@@ -50,3 +50,12 @@ Limitations: geometry-only tracing does not understand anatomy, hair, clothes or
 ## Animation preview clips
 
 Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast are lightweight preview motions. They are intended as blockout clips for timing and silhouette, not final combat animation. Use a duplicated project/model before editing a character, test on the actual skeleton, and export GLB to preserve the generated clips.
+
+ 
+## GYLPH race extension skeletons
+
+- GYLPH Dwarf uses the 22-bone core against a shorter/broader source mesh; the model proportions must be created in the mesh itself.
+- GYLPH Angel adds Left/Right WingRoot, WingMid and WingTip chains.
+- GYLPH Snakefolk adds TailRoot and Tail_01 through Tail_08. It retains the humanoid core names for compatibility; its final serpentine mesh may not use the two leg branches.
+- GYLPH Draconic adds both wing chains and TailRoot/Tail_01 through Tail_05.
+- These are skeleton templates. They do not create final race meshes or special locomotion/collision systems. Inspect and adjust the extension bones to each race mesh.
