@@ -59,3 +59,12 @@ Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast are lightweight
 - GYLPH Snakefolk adds TailRoot and Tail_01 through Tail_08. It retains the humanoid core names for compatibility; its final serpentine mesh may not use the two leg branches.
 - GYLPH Draconic adds both wing chains and TailRoot/Tail_01 through Tail_05.
 - These are skeleton templates. They do not create final race meshes or special locomotion/collision systems. Inspect and adjust the extension bones to each race mesh.
+
+ 
+## GYLPH race extension skeletons
+
+- GYLPH Dwarf uses the 22-bone core against a shorter/broader source mesh; the model proportions must be created in the mesh itself.
+- GYLPH Angel adds Left/Right WingRoot, WingMid and WingTip chains.
+- GYLPH Snakefolk adds TailRoot and Tail_01 through Tail_08. It retains the humanoid core names for compatibility; its final serpentine mesh may not use the two leg branches.
+- GYLPH Draconic adds both wing chains and TailRoot/Tail_01 through Tail_05.
+- These are skeleton templates. They do not create final race meshes or special locomotion/collision systems. Inspect and adjust the extension bones to each race mesh.
