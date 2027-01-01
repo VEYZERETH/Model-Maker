@@ -386,7 +386,7 @@ $('#cameraMenuBtn').onclick=()=>$('#cameraMenu').classList.toggle('hidden');
 let currentCameraView='perspective';
 function setCameraView(view){const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));currentCameraView=view;switch(view){case'front':camera.position.set(c.x,c.y,c.z+distance);rig.setGuidedPlane('front');break;case'side':camera.position.set(c.x+distance,c.y,c.z);rig.setGuidedPlane('side');break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);rig.setGuidedPlane('perspective');}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');if(typeof updateGuidedProgress==='function')updateGuidedProgress();}
 $$('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
-function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
+function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
 function collapsePanelForViewportGesture(){if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');}
 $$('[data-open-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.openPanel));$('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');$('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclick=()=>$('#helpDialog').close();
@@ -694,7 +694,7 @@ function makeRigClip(name){
   toast(`${name} animation added to the character. Export GLB to keep it.`);
   return clip;
 }
-$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
+$$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
 $('#addAnimationKeyBtn').onclick=()=>{try{addAnimationKeyframe();}catch(e){toast(e.message);}};
 $('#removeAnimationKeyBtn').onclick=()=>{try{const draft=getAnimationDraft(),time=Number($('#animationPlayhead').value)||0;if(!draft.keys.length)throw new Error('There are no keyframes to remove.');let index=0;for(let i=1;i<draft.keys.length;i++)if(Math.abs(draft.keys[i].time-time)<Math.abs(draft.keys[index].time-time))index=i;draft.keys.splice(index,1);selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Nearest keyframe removed.');}catch(e){toast(e.message);}};
 $('#clearAnimationKeysBtn').onclick=()=>{try{const draft=getAnimationDraft();draft.keys=[];selected.userData.modelMakerAnimationDraft=draft;stopAnimation(false);pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Animation keyframes cleared.');}catch(e){toast(e.message);}};
@@ -772,8 +772,8 @@ function animate(now){requestAnimationFrame(animate);const delta=Math.min(animat
 requestAnimationFrame(animate);
 
 // --- Add buttons and initial project recovery ---
-$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
-$('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
+$$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
+$$('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
 function createKitFromButton(name){
   try{
     const object=buildKit(name);
