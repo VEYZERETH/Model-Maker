@@ -78,14 +78,14 @@ function fingerChain(hand, side, finger, start, length, mat, thumb=false) {
   let parent=hand;
   const bones=[];
   for(let i=1;i<=3;i++){
-    const t=(i-1)/3;
-    const pos=thumb
-      ? [start[0]+sign*(.055*t),start[1]-.035*t,start[2]+.045*t]
-      : [start[0],start[1]-length*t,start[2]+.015*t];
+    // Use incremental offsets so each finger joint remains connected to the previous joint.
+    const pos=i===1
+      ? [...start]
+      : thumb ? [sign*.018,-.024,.014] : [0,-length/3,.012];
     const name=`${side}_${finger}_${i}`;
     const bone=makeBone(parent,name,pos);
     bones.push(bone);
-    const segmentLength=thumb? .065 : length/3+.018;
+    const segmentLength=thumb ? .066 : length/3+.018;
     addRounded(bone,name+'_Segment',[thumb?.075:.064,segmentLength,.072],[0,-segmentLength*.43,0],mat,'hand',.024,thumb?[0,0,sign*.25]:[0,0,sign*.04]);
     parent=bone;
   }
