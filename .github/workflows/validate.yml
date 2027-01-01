@@ -83,7 +83,7 @@ jobs:
             if (!app.includes(`function ${builder}`)) throw new Error(`Missing character builder: ${builder}`);
           }
           if (!app.includes('rigPreferredPreset')) throw new Error('Starter models do not advertise their recommended rig.');
-          if (!app.includes("$('#rigPreset').value=obj.userData.rigPreferredPreset")) throw new Error('Starter creation does not select the compatible rig preset.');
+          if (!app.includes("$('#rigPreset').value=object.userData.rigPreferredPreset")) throw new Error('Starter creation does not select the compatible rig preset.');
           if (!app.includes('function createKitFromButton(name)') || !app.includes('document.addEventListener(\'click\',event=>')) {
             throw new Error('GYLPH Block creation click handler is missing.');
           }
