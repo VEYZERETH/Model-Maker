@@ -7,6 +7,7 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 ### Build and edit objects
 - Primitives: cube, sphere, cylinder, cone, torus, capsule, plane, rounded box, gear, pipe, rock, stairs, icosphere and torus knot.
 - Starter prop kits: table, chair, crate, barrel, sword and practice mannequin.
+- Original classic block-avatar starters: Human Male, Human Female and Vanguard Armour. Each is built from separate named, rounded geometry parts; creating one automatically selects the GYLPH Block rig preset. The female base uses a slightly narrower waist and a modestly fuller chest silhouette. Hair, face details, shirt, trousers and armour layers are separate editable meshes.
 - Import GLB/GLTF, OBJ and STL. A single-file **GLB** is the most reliable import format.
 - Move, rotate, scale, duplicate, mirror-copy, rename, separate grouped parts and delete.
 - Numeric position and size controls, frame/focus selected, front/side/top/perspective views and grid toggle.
