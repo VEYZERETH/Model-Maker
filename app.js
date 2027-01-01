@@ -271,11 +271,109 @@ $('#generateAiBtn').onclick=async()=>{const token=$('#hfToken').value.trim();if(
 function refreshImportedAnimations(){const sel=$('#importedAnimation');if(!sel)return;const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}
 function playAnimationClip(root,clip){if(!root||!clip)return;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();action.setLoop(THREE.LoopRepeat,Infinity);action.play();toast(`Playing ${clip.name||'animation'}.`);}
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
-function makeRigClip(name){if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');rig.restPose();const tracks=[];const qTrack=(boneName,axis,angles,times)=>{const b=rig.boneByName.get(boneName);if(!b)return;const base=b.quaternion.clone(),values=[];for(const a of angles){const q=quatAt(base,axis,a);values.push(q.x,q.y,q.z,q.w);}tracks.push(new THREE.QuaternionKeyframeTrack(`${boneName}.quaternion`,times,values));};
-  if(name==='Wave'){qTrack('LeftUpperArm','z',[0,-.8,-.3,-.8,0],[0,.25,.55,.85,1.15]);qTrack('LeftForearm','z',[0,-.8,-.2,-.8,0],[0,.25,.55,.85,1.15]);}
-  else if(name==='Walk'){qTrack('LeftThigh','x',[.28,-.28,.28],[0,.5,1]);qTrack('RightThigh','x',[-.28,.28,-.28],[0,.5,1]);qTrack('LeftKnee','x',[0,.35,0],[0,.5,1]);qTrack('RightKnee','x',[.35,0,.35],[0,.5,1]);}
-  else{const hips=rig.boneByName.get('Hips')||rig.boneByName.get('Root');if(hips){const y=hips.position.y;tracks.push(new THREE.VectorKeyframeTrack(`${hips.name}.position`,[0,.5,1,1.5],[hips.position.x,y,hips.position.z,hips.position.x,y+.018,hips.position.z,hips.position.x,y,hips.position.z,hips.position.x,y+.018,hips.position.z]));}}
-  if(!tracks.length)throw new Error(`The ${name} preview does not match this rig preset.`);return new THREE.AnimationClip(name,-1,tracks);
+function makeRigClip(name){
+  if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');
+  rig.restPose();
+  const tracks=[];
+  const findBone=(...names)=>names.map(n=>rig.boneByName.get(n)).find(Boolean);
+  const qTrack=(names,axis,angles,times)=>{
+    const b=findBone(...names);if(!b)return false;
+    const base=b.quaternion.clone(),values=[];
+    for(const angle of angles){const q=quatAt(base,axis,angle);values.push(q.x,q.y,q.z,q.w);}
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`,times,values));
+    return true;
+  };
+  const pTrack=(names,times,offsets)=>{
+    const b=findBone(...names);if(!b)return false;
+    const p=b.position.clone(),values=[];
+    for(const offset of offsets)values.push(p.x+offset[0],p.y+offset[1],p.z+offset[2]);
+    tracks.push(new THREE.VectorKeyframeTrack(`${b.name}.position`,times,values));
+    return true;
+  };
+  const L=(name)=>[`Left${name}`,name==='UpperLeg'?'LeftThigh':name==='LowerLeg'?'LeftKnee':name==='LowerArm'?'LeftForearm':`Left${name}`];
+  const R=(name)=>[`Right${name}`,name==='UpperLeg'?'RightThigh':name==='LowerLeg'?'RightKnee':name==='LowerArm'?'RightForearm':`Right${name}`];
+
+  if(name==='Idle'){
+    const t=[0,.5,1,1.5,2];
+    qTrack(['Spine'],'x',[0,.012,0,-.012,0],t);
+    qTrack(['Head'],'z',[0,.012,0,-.012,0],t);
+  }else if(name==='Walk'){
+    const t=[0,.55,1.1];
+    qTrack(L('UpperLeg'),'x',[.34,-.34,.34],t);
+    qTrack(R('UpperLeg'),'x',[-.34,.34,-.34],t);
+    qTrack(L('LowerLeg'),'x',[0,.48,0],t);
+    qTrack(R('LowerLeg'),'x',[.48,0,.48],t);
+    qTrack(['LeftShoulder'],'x',[-.28,.28,-.28],t);
+    qTrack(['RightShoulder'],'x',[.28,-.28,.28],t);
+  }else if(name==='Wave'){
+    const t=[0,.35,.75,1.15,1.6];
+    qTrack(['RightShoulder'],'z',[0,-.72,-.72,-.72,0],t);
+    qTrack(R('UpperArm'),'x',[0,-.3,-.3,-.3,0],t);
+    qTrack(R('LowerArm'),'x',[0,-1.1,-.65,-1.1,0],t);
+  }else if(name==='Jump'){
+    const t=[0,.18,.45,.75];
+    qTrack(['LeftShoulder'],'z',[0,.65,.65,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.65,-.65,0],t);
+    qTrack(L('UpperLeg'),'x',[0,.42,.42,0],t);
+    qTrack(R('UpperLeg'),'x',[0,.42,.42,0],t);
+    qTrack(L('LowerLeg'),'x',[0,.72,.72,0],t);
+    qTrack(R('LowerLeg'),'x',[0,.72,.72,0],t);
+    pTrack(['Hips'],t,[[0,0,0],[0,.055,0],[0,.06,0],[0,0,0]]);
+  }else if(name==='Fall'){
+    const t=[0,.45,.95,1.4];
+    qTrack(['LeftShoulder'],'z',[0,.78,.78,.62],t);
+    qTrack(['RightShoulder'],'z',[0,-.78,-.78,-.62],t);
+    qTrack(L('UpperLeg'),'x',[0,.22,.32,.22],t);
+    qTrack(R('UpperLeg'),'x',[0,.22,.32,.22],t);
+    qTrack(['Spine'],'x',[0,-.18,-.2,-.18],t);
+  }else if(name==='Land'){
+    const t=[0,.15,.5,.9];
+    qTrack(L('UpperLeg'),'x',[0,.52,.3,0],t);
+    qTrack(R('UpperLeg'),'x',[0,.52,.3,0],t);
+    qTrack(L('LowerLeg'),'x',[0,.72,.38,0],t);
+    qTrack(R('LowerLeg'),'x',[0,.72,.38,0],t);
+    qTrack(['Spine'],'x',[0,.16,.08,0],t);
+    pTrack(['Hips'],t,[[0,0,0],[0,-.075,0],[0,-.035,0],[0,0,0]]);
+  }else if(name==='Slash'){
+    const t=[0,.12,.27,.43,.65];
+    qTrack(['Spine','Chest'],'y',[0,.18,-.42,.22,0],t);
+    qTrack(['UpperChest','Chest'],'y',[0,.22,-.28,.12,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.3,-.95,-.22,0],t);
+    qTrack(R('UpperArm'),'x',[0,-.28,-.68,-.22,0],t);
+    qTrack(R('LowerArm'),'x',[0,-.2,-1.05,-.3,0],t);
+  }else if(name==='Dash'){
+    const t=[0,.12,.32,.5];
+    qTrack(['Spine','Chest'],'x',[0,.3,.3,0],t);
+    qTrack(['LeftShoulder'],'x',[0,-.42,-.42,0],t);
+    qTrack(['RightShoulder'],'x',[0,-.42,-.42,0],t);
+    qTrack(L('UpperLeg'),'x',[0,-.22,-.22,0],t);
+    qTrack(R('UpperLeg'),'x',[0,.22,.22,0],t);
+  }else if(name==='Hit'){
+    const t=[0,.08,.2,.4];
+    qTrack(['Spine','Chest'],'x',[0,-.32,-.2,0],t);
+    qTrack(['Head'],'x',[0,.18,.1,0],t);
+    qTrack(['LeftShoulder'],'z',[0,.22,.12,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.22,-.12,0],t);
+  }else if(name==='Cast'){
+    const t=[0,.2,.55,.9];
+    qTrack(['Spine','Chest'],'x',[0,-.08,-.08,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.78,-.78,0],t);
+    qTrack(R('UpperArm'),'x',[0,-.42,-.42,0],t);
+    qTrack(R('LowerArm'),'x',[0,-.6,-.6,0],t);
+  }
+
+  if(!tracks.length)throw new Error(`The ${name} preview does not match this rig preset.`);
+  const durations={Idle:2,Walk:1.1,Wave:1.6,Jump:.75,Fall:1.4,Land:.9,Slash:.65,Dash:.5,Hit:.4,Cast:.9};
+  const clip=new THREE.AnimationClip(name,durations[name]||1,tracks);
+  // Keep generated clips in the same collection consumed by GLB export.
+  const existing=importedClips.get(selected)||[];
+  const next=[...existing.filter(item=>item.name!==name),clip];
+  importedClips.set(selected,next);
+  refreshImportedAnimations();
+  const clipIndex=next.findIndex(item=>item.name===name);
+  if(clipIndex>=0)$('#importedAnimation').value=String(clipIndex);
+  toast(`${name} animation added to the character. Export GLB to keep it.`);
+  return clip;
 }
 $$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
 $('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
