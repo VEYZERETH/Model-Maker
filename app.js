@@ -614,14 +614,16 @@ function makeRigClip(name){
     const t=[0,.5,1,1.5,2];
     qTrack(['Spine'],'x',[0,.012,0,-.012,0],t);
     qTrack(['Head'],'z',[0,.012,0,-.012,0],t);
-  }else if(name==='Walk'){
-    const t=[0,.55,1.1];
-    qTrack(L('UpperLeg'),'x',[.34,-.34,.34],t);
-    qTrack(R('UpperLeg'),'x',[-.34,.34,-.34],t);
-    qTrack(L('LowerLeg'),'x',[0,.48,0],t);
-    qTrack(R('LowerLeg'),'x',[.48,0,.48],t);
-    qTrack(['LeftShoulder'],'x',[-.28,.28,-.28],t);
-    qTrack(['RightShoulder'],'x',[.28,-.28,.28],t);
+  }else if(name==='Walk'||name==='Sprint'){
+    const sprint=name==='Sprint',stride=sprint?.52:.34,arm=sprint?.42:.27;
+    const t=sprint?[0,.32,.64]:[0,.55,1.1];
+    qTrack(L('UpperLeg'),'x',[stride,-stride,stride],t);
+    qTrack(R('UpperLeg'),'x',[-stride,stride,-stride],t);
+    qTrack(L('LowerLeg'),'x',[0,sprint?.66:.46,0],t);
+    qTrack(R('LowerLeg'),'x',[sprint?.66:.46,0,sprint?.66:.46],t);
+    qTrack(['LeftShoulder'],'x',[-arm,arm,-arm],t);
+    qTrack(['RightShoulder'],'x',[arm,-arm,arm],t);
+    qTrack(['Spine'],'x',sprint?[-.12,-.12,-.12]:[-.045,-.045,-.045],t);
   }else if(name==='Wave'){
     const t=[0,.35,.75,1.15,1.6];
     qTrack(['RightShoulder'],'z',[0,-.72,-.72,-.72,0],t);
@@ -680,7 +682,7 @@ function makeRigClip(name){
   }
 
   if(!tracks.length)throw new Error(`The ${name} preview does not match this rig preset.`);
-  const durations={Idle:2,Walk:1.1,Wave:1.6,Jump:.75,Fall:1.4,Land:.9,Landing:.9,Slash:.65,Dash:.5,Hit:.4,Cast:.9};
+  const durations={Idle:2,Walk:1.1,Sprint:.64,Wave:1.6,Jump:.75,Fall:1.4,Land:.9,Landing:.9,Slash:.65,Dash:.5,Hit:.4,Cast:.9};
   const clip=new THREE.AnimationClip(name,durations[name]||1,tracks);
   // Keep generated clips in the same collection consumed by GLB export.
   const existing=importedClips.get(selected)||[];
