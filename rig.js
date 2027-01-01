@@ -233,7 +233,7 @@ export class RigStudio {
       };
       const shoulder=sidePoint('Shoulder'),elbow=sidePoint('Elbow'),wrist=sidePoint('Wrist'),palm=sidePoint('Palm');
       const hip=sidePoint('Hip'),knee=sidePoint('Knee'),ankle=sidePoint('Ankle'),toe=sidePoint('Toe');
-      if(preset==='gylphBlock'){
+      if(preset.startsWith('gylph')){
         if(shoulder)this.setBoneModelLocalPosition(`${side}Shoulder`,shoulder);
         if(elbow)this.setBoneModelLocalPosition(`${side}UpperArm`,elbow);
         if(wrist)this.setBoneModelLocalPosition(`${side}LowerArm`,wrist);
