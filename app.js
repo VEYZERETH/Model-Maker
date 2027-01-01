@@ -368,7 +368,7 @@ function addCharacterPartToCurrent(type){
   toast(`${part.name} attached to ${boneName}. Select it from Project to reposition or resize the part.`);
   return part;
 }
-$('[data-character-part]').forEach(button=>{
+Array.from(document.querySelectorAll('[data-character-part]')).forEach(button=>{
   button.addEventListener('click',()=>{try{addCharacterPartToCurrent(button.dataset.characterPart);}catch(error){console.error(error);toast(error.message||'Could not add character part.');}});
 });
 function setEditorLayout(desktop){
