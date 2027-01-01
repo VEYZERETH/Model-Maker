@@ -148,6 +148,7 @@ function boneAnatomyInfo(name){
     Hips:['Pelvis centre','Central pelvis joint · connects torso and legs'],
     Spine:['Spine','Lower torso · connects pelvis to chest'],
     Chest:['Chest','Upper torso · shoulder and neck connection'],
+    UpperChest:['Upper chest','Clavicle and shoulder-blade connection'],
     Neck:['Neck','Base of the head'],
     Head:['Head','Head control · centre of the skull']
   };
@@ -162,15 +163,19 @@ function boneAnatomyInfo(name){
   const tail=side?raw.slice(side.length):raw;
   const body={
     Shoulder:['shoulder joint','Shoulder socket · upper arm begins here'],
-    UpperArm:['elbow joint','End of upper arm · elbow bend'],
-    Forearm:['wrist joint','End of forearm · wrist bend'],
-    Hand:['hand base','Hand connection · between wrist and palm'],
+    UpperArm:['upper-arm pivot','Upper arm segment · between shoulder and elbow'],
+    LowerArm:['elbow / forearm pivot','Elbow bend · forearm continues toward the wrist'],
+    Forearm:['forearm / wrist pivot','Forearm segment · wrist connection'],
+    Hand:['wrist / hand base','Hand connection · palm and finger roots'],
     Palm:['palm / finger roots','Palm centre · starting point for the fingers'],
+    UpperLeg:['hip / upper-leg pivot','Hip socket · thigh begins here'],
     Hip:['hip joint','Hip socket · upper leg begins here'],
     Thigh:['thigh marker','Upper leg segment · between hip and knee'],
+    LowerLeg:['knee / shin pivot','Knee bend · lower leg continues toward the ankle'],
     Knee:['knee joint','Knee bend · between thigh and shin'],
     Shin:['lower-leg marker','Shin segment · between knee and ankle'],
     Foot:['ankle / foot joint','Foot connection · lower leg meets foot'],
+    Toes:['toe joint','Toe base · front of the foot'],
     Toe:['toe joint','Front of the foot · toe direction']
   };
   if(body[tail])return {title:`${sideWord}${body[tail][0]}`,detail:body[tail][1]};
