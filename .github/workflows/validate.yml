@@ -72,7 +72,7 @@ jobs:
           for (const preset of ['gylphDwarf','gylphAngel','gylphSnakefolk','gylphDraconic']) {
             if (!rig.includes(preset)) throw new Error(`Missing race rig preset: ${preset}`);
           }
-          if (!rig.includes("if(preset==='gylphBlock')")) {
+          if (!rig.includes("if(preset.startsWith('gylph'))")) {
             throw new Error('GYLPH block rig preset was not found.');
           }
           console.log('Model Maker guided rig, animation and FX hooks are present.');
