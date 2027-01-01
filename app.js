@@ -86,37 +86,150 @@ function buildMannequin(){const g=new THREE.Group();g.name='Practice Mannequin';
   for(const s of [-1,1]){part(new CapsuleGeometry(.075,.3,6,12),cloth,[s*.27,1.42,0],[0,0,s*.2]);part(new CapsuleGeometry(.065,.28,6,12),skin,[s*.47,1.17,.01],[0,0,s*.32]);part(new SphereGeometry(.085,14,10),skin,[s*.59,1.02,.03]);for(let f=0;f<5;f++){const x=s*(.54+(f-2)*.035);part(new CapsuleGeometry(.018,.09,4,8),skin,[x,.92,.04+Math.abs(f-2)*.008],[0,0,s*.04]);}
     part(new CapsuleGeometry(.09,.42,6,12),cloth,[s*.13,.72,0]);part(new CapsuleGeometry(.075,.38,6,12),dark,[s*.13,.32,0]);part(new BoxGeometry(.18,.1,.32),dark,[s*.13,.07,.07]);}
   return g;}
-function buildGylphBlockCharacter(){
-  const g=new THREE.Group();g.name='GYLPH Block Character';
-  const body='#d3dbe6',joint='#aab8c8',dark='#172330',face='#070d16',accent='#7d9ab5';
-  const box=(name,size,pos,color=body,rot=[0,0,0],bevel=.025)=>{
-    const part=mesh(new RoundedBoxGeometry(size[0],size[1],size[2],2,bevel),color,name);
-    part.position.set(pos[0],pos[1],pos[2]);part.rotation.set(rot[0],rot[1],rot[2]);g.add(part);return part;
+function buildClassicBlockHuman(style='male',outfit='casual'){
+  const female=style==='female',armour=outfit==='armour';
+  const g=new THREE.Group();
+  g.name=armour?'GYLPH Vanguard · Armoured Human':female?'GYLPH Classic Human · Female':'GYLPH Classic Human · Male';
+  const palette=armour?{
+    skin:'#b9825d',hair:'#e2e4df',shirt:'#15233b',pants:'#17243a',boots:'#202734',
+    plate:'#d7dfe8',plateShade:'#8594a4',gold:'#c99a45',face:'#121821',cloth:'#1d3150'
+  }:female?{
+    skin:'#d6a17e',hair:'#34251f',shirt:'#b98da7',pants:'#343846',boots:'#292d39',
+    plate:'#d7b6ca',plateShade:'#8b6c85',gold:'#d0a96b',face:'#241d20',cloth:'#87677d'
+  }:{
+    skin:'#b9825d',hair:'#38261d',shirt:'#c4cbd2',pants:'#4a5360',boots:'#29303a',
+    plate:'#d7dfe8',plateShade:'#8594a4',gold:'#c99a45',face:'#17191c',cloth:'#929eaa'
   };
-  // Neutral A/T hybrid pose, feet on y=0, local +Z is the face direction.
-  box('Pelvis',[.46,.27,.32],[0,.91,0],joint);
-  box('Torso_Lower',[.52,.34,.31],[0,1.20,0],body);
-  box('Chest',[.68,.36,.34],[0,1.49,0],body);
-  box('Neck',[.18,.16,.18],[0,1.75,0],joint,[0,0,0]);
-  box('Head',[.43,.43,.37],[0,1.96,0],body);
+  const mats={};
+  const getMat=(color)=>{
+    if(!mats[color])mats[color]=new THREE.MeshStandardMaterial({
+      color:color,roughness:armour?.38:.68,metalness:armour&&[palette.plate,palette.plateShade,palette.gold].includes(color)?.48:.04
+    });
+    return mats[color];
+  };
+  const add=(name,geometry,color,pos,rot=[0,0,0])=>{
+    const m=new THREE.Mesh(geometry,getMat(color));
+    m.name=name;m.position.set(pos[0],pos[1],pos[2]);m.rotation.set(rot[0],rot[1],rot[2]);
+    m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
+  };
+  const soft=(name,size,pos,color,bevel=.055,segments=4,rot=[0,0,0])=>
+    add(name,new RoundedBoxGeometry(size[0],size[1],size[2],segments,bevel),color,pos,rot);
+  const sphere=(name,scale,pos,color,segments=14)=>{
+    const m=add(name,new THREE.SphereGeometry(1,segments,10),color,pos);
+    m.scale.set(scale[0],scale[1],scale[2]);return m;
+  };
+  const tube=(name,points,radius,color)=>{
+    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+    return add(name,new THREE.TubeGeometry(curve,18,radius,7,false),color,[0,0,0]);
+  };
+
+  // Classic block-avatar proportions: oversized rounded head, broad connected
+  // torso, straight block limbs and clearly separated hands and feet.
+  const torsoW=female?.67:.75,hipW=female?.62:.59,armW=female?.215:.235;
+  const legW=female?.265:.285;
+  soft('Pelvis',[hipW,.25,.36],[0,.99,0],palette.pants,.055);
+  soft('Waistband',[hipW+.025,.075,.375],[0,1.105,0],armour?palette.gold:palette.cloth,.022);
+  soft('Torso_Shirt',[torsoW,.62,.405],[0,1.42,0],armour?palette.shirt:palette.shirt,.065,5);
+  soft('Upper_Chest_Shirt',[torsoW*.985,.24,.416],[0,1.58,.004],palette.shirt,.055,5);
+  soft('Neck',[.19,.15,.19],[0,1.79,0],palette.skin,.045);
+
+  // Legs have a classic straight R6-like silhouette with rounded corners.
   for(const side of [-1,1]){
-    const tag=side<0?'Left':'Right';
-    box(`${tag}_Shoulder`,[.23,.23,.27],[side*.37,1.52,0],joint,[0,0,side*.08]);
-    box(`${tag}_UpperArm`,[.35,.19,.22],[side*.52,1.40,0],body,[0,0,side*-.12]);
-    box(`${tag}_LowerArm`,[.31,.17,.20],[side*.79,1.25,.01],joint,[0,0,side*-.12]);
-    box(`${tag}_Hand`,[.22,.13,.24],[side*.99,1.19,.035],body);
-    box(`${tag}_UpperLeg`,[.25,.48,.27],[side*.15,.68,0],body);
-    box(`${tag}_LowerLeg`,[.23,.43,.25],[side*.15,.245,0],joint);
-    box(`${tag}_Foot`,[.27,.14,.43],[side*.15,.08,.105],body);
+    const tag=side<0?'Left':'Right',x=side*(female?.155:.15);
+    soft(tag+'_UpperLeg',[legW,.43,.32],[x,.79,0],palette.pants,.045);
+    soft(tag+'_LowerLeg',[legW*.97,.43,.31],[x,.365,0],palette.pants,.045);
+    soft(tag+'_Sock_Cuff',[legW*.99,.075,.32],[x,.175,.006],armour?palette.plateShade:palette.cloth,.02);
+    soft(tag+'_Foot',[.32,.17,.46],[x,.09,.075],palette.boots,.055);
+    soft(tag+'_Toe_Cap',[.29,.075,.22],[x,.082,.245],armour?palette.plate:palette.boots,.035);
+
+    // Straight sleeves sit close to the torso like the supplied block-avatar references.
+    soft(tag+'_Shoulder',[armW*1.18,.24,.34],[side*(torsoW*.5+.105),1.60,0],armour?palette.plateShade:palette.shirt,.05);
+    soft(tag+'_UpperArm',[armW,.39,.31],[side*(torsoW*.5+.12),1.285,0],armour?palette.shirt:palette.shirt,.045);
+    soft(tag+'_LowerArm',[armW*.97,.38,.30],[side*(torsoW*.5+.12),.90,0],armour?palette.shirt:palette.skin,.045);
+    soft(tag+'_Wrist_Cuff',[armW*1.06,.095,.315],[side*(torsoW*.5+.12),.715,0],armour?palette.gold:palette.cloth,.025);
+    soft(tag+'_Hand_Palm',[.235,.205,.265],[side*(torsoW*.5+.12),.565,.012],palette.skin,.065);
+    // A visible thumb gives the simple block hand a recognisable curled silhouette.
+    soft(tag+'_Thumb',[.095,.15,.13],[side*(torsoW*.5+.12)-side*.11,.57,.085],palette.skin,.055,4,[0,0,side*.22]);
   }
-  // Basic original face. Model Maker's face variants can replace this later.
-  box('Eye_Left',[.075,.055,.025],[-.105,2.005,.197],face);
-  box('Eye_Right',[.075,.055,.025],[.105,2.005,.197],face);
-  box('Mouth_Neutral',[.14,.022,.025],[0,1.875,.198],accent);
-  g.userData.modelMakerObject=true;g.userData.gylphBlockStarter=true;
+
+  // Head is a rounded block with a readable, original face.
+  soft('Head',[.50,.49,.435],[0,2.055,0],palette.skin,.105,6);
+  sphere('Ear_Left',[.07,.105,.06],[-.255,2.045,0],palette.skin);
+  sphere('Ear_Right',[.07,.105,.06],[.255,2.045,0],palette.skin);
+  soft('Nose',[.065,.085,.055],[0,2.01,.235],palette.skin,.025,4);
+  for(const side of [-1,1]){
+    sphere(side<0?'Eye_Left':'Eye_Right',[.027,.034,.015],[side*.105,2.085,.226],palette.face,12);
+    soft(side<0?'Brow_Left':'Brow_Right',[.09,.018,.022],[side*.105,2.137,.228],palette.hair,.009,3,[0,0,side*-.035]);
+  }
+  tube('Smile_Mouth',[[-.082,1.966,.226],[-.04,1.949,.239],[.02,1.947,.24],[.075,1.965,.226]],.009,palette.face);
+
+  // Hair is separate geometry so it can later be replaced with a hairstyle asset.
+  sphere('Hair_Cap',[.267,.12,.235],[0,2.305,-.015],palette.hair,16);
+  if(female){
+    sphere('Hair_Back',[.245,.27,.19],[0,2.12,-.155],palette.hair,14);
+    for(const side of [-1,1]){
+      soft(side<0?'Hair_Side_Left':'Hair_Side_Right',[.105,.38,.16],[side*.218,2.09,-.005],palette.hair,.065,4,[0,0,side*-.055]);
+      soft(side<0?'Hair_Front_Left':'Hair_Front_Right',[.16,.12,.065],[side*.105,2.235,.205],palette.hair,.035,4,[0,0,side*-.16]);
+    }
+  }else{
+    soft('Hair_Swept_Front',[.35,.105,.105],[0,2.255,.16],palette.hair,.045,4,[-.16,0,0]);
+    for(let i=0;i<5;i++){
+      const x=(i-2)*.075;
+      soft('Hair_Lock_'+(i+1),[.10,.18,.10],[x,2.31,.08-Math.abs(i-2)*.016],palette.hair,.04,4,[0,0,(i-2)*-.13]);
+    }
+    soft('Hair_Sideburn_Left',[.065,.16,.12],[-.225,2.16,.03],palette.hair,.03);
+    soft('Hair_Sideburn_Right',[.065,.16,.12],[.225,2.16,.03],palette.hair,.03);
+  }
+
+  // Casual clothing details create visible seams without cluttering the silhouette.
+  if(!armour){
+    soft('Collar',[.23,.085,.035],[0,1.735,.205],palette.cloth,.025);
+    soft('Shirt_Hem',[torsoW+.012,.045,.415],[0,1.125,.002],palette.cloth,.018);
+    soft('Belt_Buckle',[.105,.09,.035],[0,1.105,.198],palette.gold,.015);
+    soft('Trouser_Seam',[.018,.48,.012],[0,.76,.165],palette.cloth,.006);
+    if(female){
+      soft('Chest_Fit_Panel',[.50,.28,.025],[0,1.50,.214],palette.shirt,.018,5);
+      soft('Waist_Seam',[.48,.035,.024],[0,1.20,.208],palette.cloth,.01);
+      soft('Hair_Tie',[.09,.09,.08],[0,2.11,-.19],palette.gold,.025);
+    }
+  }else{
+    // Layered original Vanguard armour: chest plate, pauldrons, bracers,
+    // belt, thigh plates, knee guards, greaves and a short front/back tabard.
+    soft('Chest_Armour_Base',[.62,.40,.065],[0,1.46,.225],palette.plate,.075,5);
+    soft('Chest_Armour_Centre',[.23,.31,.045],[0,1.48,.272],palette.plateShade,.05);
+    soft('Chest_Crest',[.12,.17,.035],[0,1.49,.306],palette.gold,.028);
+    soft('Shoulder_Plate_Left',[.29,.22,.35],[-.45,1.63,0],palette.plate,.07);
+    soft('Shoulder_Plate_Right',[.29,.22,.35],[.45,1.63,0],palette.plate,.07);
+    soft('Arm_Guard_Left',[.255,.21,.34],[-.49,.93,.035],palette.plate,.055);
+    soft('Arm_Guard_Right',[.255,.21,.34],[.49,.93,.035],palette.plate,.055);
+    soft('Belt_Gold',[.61,.10,.395],[0,1.105,.012],palette.gold,.025);
+    soft('Front_Tabard',[.35,.37,.045],[0,.79,.205],palette.cloth,.035);
+    soft('Back_Tabard',[.36,.36,.045],[0,.79,-.205],palette.cloth,.035);
+    soft('Thigh_Plate_Left',[.30,.18,.35],[-.155,.80,.035],palette.plateShade,.045);
+    soft('Thigh_Plate_Right',[.30,.18,.35],[.155,.80,.035],palette.plateShade,.045);
+    soft('Knee_Guard_Left',[.28,.15,.34],[-.155,.57,.12],palette.plate,.045);
+    soft('Knee_Guard_Right',[.28,.15,.34],[.155,.57,.12],palette.plate,.045);
+    soft('Shin_Guard_Left',[.27,.24,.34],[-.155,.35,.06],palette.plateShade,.045);
+    soft('Shin_Guard_Right',[.27,.24,.34],[.155,.35,.06],palette.plateShade,.045);
+    soft('Boot_Trim_Left',[.33,.055,.47],[-.155,.16,.075],palette.gold,.018);
+    soft('Boot_Trim_Right',[.33,.055,.47],[.155,.16,.075],palette.gold,.018);
+    soft('Neck_Guard',[.25,.12,.24],[0,1.77,.005],palette.plateShade,.035);
+    soft('Hair_Ponytail',[.13,.34,.14],[0,2.02,-.24],palette.hair,.06);
+    for(let i=0;i<4;i++)sphere('Ponytail_Bead_'+(i+1),[.055,.045,.052],[0,2.16-i*.08,-.235],palette.gold,10);
+  }
+
+  g.userData.modelMakerObject=true;
+  g.userData.gylphBlockStarter=true;
+  g.userData.gylphCharacterStyle=style;
+  g.userData.gylphOutfit=outfit;
+  g.userData.rigPreferredPreset='gylphBlock';
+  g.userData.modelMakerBodyStyle='classic-block';
   return g;
 }
-function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();case'gylphBlock':return buildGylphBlockCharacter();default:return buildCrate();}}
+function buildGylphBlockCharacter(){return buildClassicBlockHuman('male','casual');}
+function buildGylphBlockFemale(){return buildClassicBlockHuman('female','casual');}
+function buildGylphVanguardArmour(){return buildClassicBlockHuman('male','armour');}
+function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();case'gylphBlock':case'gylphBlockMale':return buildGylphBlockCharacter();case'gylphBlockFemale':return buildGylphBlockFemale();case'gylphVanguard':return buildGylphVanguardArmour();default:return buildCrate();}}
 
 // The selected-bone callout is a lightweight DOM label projected over the 3D viewport.
 let boneLabelsEnabled=true;
