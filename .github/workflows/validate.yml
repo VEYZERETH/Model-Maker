@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/gylph-block-rig-and-animation-kit
+      - feature/classic-block-characters-animation-workspace
   pull_request:
     branches:
       - main
@@ -37,6 +38,7 @@ jobs:
           const html = readFileSync('index.html', 'utf8');
           const app = readFileSync('app.js', 'utf8');
           const rig = readFileSync('rig.js', 'utf8');
+          const sw = readFileSync('sw.js', 'utf8');
           const required = [
             'guidedRigTarget',
             'data-kit="gylphBlock"',
@@ -87,6 +89,21 @@ jobs:
           }
           if (!app.includes('function buildAnimationDraftClip()') || !app.includes('function scrubAnimationDraft(time)')) {
             throw new Error('Animation timeline and keyframe editor are missing.');
+          }
+          const rigStart = html.indexOf('data-panel="rig"');
+          const animationStart = html.indexOf('data-panel="animation"');
+          const materialStart = html.indexOf('data-panel="material"');
+          if (rigStart < 0 || animationStart < 0 || materialStart < 0 || !(rigStart < animationStart && animationStart < materialStart)) {
+            throw new Error('Animation workspace is not in the correct panel order.');
+          }
+          if (html.slice(rigStart, animationStart).includes('data-pose=')) {
+            throw new Error('Character pose buttons must live in Animation, not Rig.');
+          }
+          if (!html.slice(animationStart, materialStart).includes('data-pose="Sprint"') || !html.slice(animationStart, materialStart).includes('data-fx-preset="beamAttack"')) {
+            throw new Error('Animation panel is missing motion or FX presets.');
+          }
+          if (!sw.includes("model-maker-studio-v9")) {
+            throw new Error('Service worker cache was not bumped for installed phone users.');
           }
           if (!app.includes('function makeFxPreset(kind)')) {
             throw new Error('Animated FX asset builder was not found.');
