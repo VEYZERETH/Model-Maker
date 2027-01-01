@@ -126,7 +126,7 @@ export class RigStudio {
           const t=i/count;
           const name=`Tail_${String(i).padStart(2,'0')}`;
           const point=preset==='gylphSnakefolk'
-            ? V(c.x,y0+h*(.37-.27*t),c.z+d*.72*t)
+            ? V(c.x,y0+h*(.37-.27*t),c.z-d*.72*t)
             : V(c.x,y0+h*(.405-.20*t),zb-d*.28*t);
           make(name,point,parent);
           parent=name;
