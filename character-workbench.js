@@ -86,7 +86,8 @@ function fingerChain(hand, side, finger, start, length, mat, thumb=false) {
     const bone=makeBone(parent,name,pos);
     bones.push(bone);
     const segmentLength=thumb ? .066 : length/3+.018;
-    addRounded(bone,name+'_Segment',[thumb?.075:.064,segmentLength,.072],[0,-segmentLength*.43,0],mat,'hand',.024,thumb?[0,0,sign*.25]:[0,0,sign*.04]);
+    const fingerWidth=thumb ? .072 : .05;
+    addRounded(bone,name+'_Segment',[fingerWidth,segmentLength,thumb ? .072 : .066],[0,-segmentLength*.43,0],mat,'hand',.024,thumb?[0,0,sign*.25]:[0,0,sign*.04]);
     parent=bone;
   }
   return bones;
@@ -101,7 +102,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
     if(palette[key]) m[key]=material(palette[key],armour && (key==='plate'||key==='gold')?.42:.035,armour?.44:.68);
   }
   const model=new THREE.Group();
-  model.scale.y=1.06;
+  model.scale.y=1.012;
   model.name=armour?'GYLPH Vanguard · R15 Block':female?'GYLPH Human Female · R15':'GYLPH Human Male · R15';
   model.userData.modelMakerObject=true;
   model.userData.gylphBlockStarter=true;
@@ -187,7 +188,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
     const hand=makeBone(lowerArm,side+'Hand',[0,-.255,0],'arms');
 
     addRounded(shoulder,side+'_Shoulder_Cap',[.29,.235,.32],[0,0,0],armour?m.plate:m.shirt,'arm',.045);
-    addRounded(upperArm,side+'_UpperArm',[.245,.40,.30],[sign*.005,-.13,0],m.shirt,'arm',.035);
+    addRounded(upperArm,side+'_UpperArm',[.245,.40,.30],[sign*.005,-.115,0],m.shirt,'arm',.035);
     addSphere(upperArm,side+'_Elbow_Joint',[.135,.13,.14],[sign*.02,-.295,0],m.skin,'arm');
     addRounded(lowerArm,side+'_LowerArm',[.225,.35,.28],[0,-.135,0],armour?m.shirt:m.skin,'arm',.035);
     addRounded(lowerArm,side+'_Wrist_Cuff',[.232,.065,.29],[0,-.255,0],armour?m.gold:m.trim,'trim',.018);
@@ -207,7 +208,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
     addSphere(upperLeg,side+'_Knee_Joint',[.135,.12,.14],[0,-.36,0],m.pants,'leg');
     addRounded(lowerLeg,side+'_LowerLeg',[.27,.405,.30],[0,-.18,0],m.pants,'leg',.035);
     addRounded(lowerLeg,side+'_Ankle_Cuff',[.275,.055,.31],[0,-.345,0],armour?m.plate:m.trim,'trim',.015);
-    addRounded(foot,side+'_Foot',[.325,.18,.43],[0,-.11,.075],m.boots,'foot',.04);
+    addRounded(foot,side+'_Foot',[.325,.18,.43],[0,-.09,.075],m.boots,'foot',.04);
     addRounded(toes,side+'_Toe_Cap',[.29,.075,.20],[0,-.015,.055],armour?m.plate:m.boots,'foot',.025);
   }
 
