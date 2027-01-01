@@ -96,3 +96,18 @@ The other Markdown/text files in this package are documentation. The new app doe
 - In Guided Whole-Body Rigging, choose GYLPH Block Humanoid as the build target if you want landmark taps and torso/limb traces to position that compatible skeleton. Choose Detailed Humanoid when you need full finger chains.
 - Use the new preview clips: Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast. These are short blockout animations. They are saved in the current in-memory character clip collection and included in Export GLB; .mmproj backup does not preserve this animation collection, so export GLB after creating clips.
 - These core names are designed to match GYLPH's v6 animation contract. The extra neutral Root is a positioning control; it does not replace or rename Hips or any of the 22 core bones. Inspect the rest pose and exported GLB before integrating it into the game.
+
+ 
+## Classic block-character and Animation workspace update
+
+The Create panel now includes three original editable starters: Classic Human Male, Classic Human Female and Vanguard Armour. They use rounded block proportions, a larger head, separate limb pieces, C-grip hands, layered hair and a readable face. The female starter uses a narrower waist and a subtly fuller chest silhouette. These are original procedural meshes, not copied Roblox assets.
+
+The bottom navigation now has a dedicated **Animate** workspace:
+- Keyframe the selected object's position, rotation and scale on a time slider.
+- Add, update, remove and clear keyframes; scrub to preview; save and play a clip.
+- Rebuild custom clips from the saved project keyframe data when the object is selected again.
+- Character pose previews (Idle, Walk, Sprint, Wave, Jump, Fall, Landing, Slash, Dash, Hit, Cast) are in Animate, not Rig.
+- Six editable colour-based FX starters: Blade Slash, Impact Burst, Ground Slam, Beam Attack, Energy Orb and Nova Explosion.
+- Apply the selected primary/accent colour to an effect or other selected mesh. Use Object/Material controls for per-part editing.
+
+The first timeline supports transform keyframes for the selected top-level object. Bone-level character motion presets still require a created and bound rig. Export GLB after saving clips to retain the animation.
