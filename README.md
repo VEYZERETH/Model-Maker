@@ -113,3 +113,19 @@ The bottom navigation now has a dedicated **Animate** workspace:
 - Apply the selected primary/accent colour to an effect or other selected mesh. Use Object/Material controls for per-part editing.
 
 The first timeline supports transform keyframes for the selected top-level object. Bone-level character motion presets still require a created and bound rig. Export GLB after saving clips to retain the animation.
+
+
+## R15 modular character workshop
+
+The Character tab now builds an original procedural R15-inspired Human using a named articulated hierarchy. The uploaded reference GLB was used for proportions only; the reference file itself is not bundled or copied into the generated model.
+
+- The starter contains separate torso, pelvis, upper/lower arms, hands, fingers, upper/lower legs, feet, head and hair geometry.
+- Body parts are parented to their named bones from the start. This first low-poly style uses rigid articulated pieces with intentional overlap at shoulders, elbows, wrists, hips, knees and ankles. It does not rely on the old proximity-based automatic skin binder.
+- The shared core includes Root, Hips, Spine, Chest, UpperChest, Neck, Head, shoulders, upper/lower arms, hands, upper/lower legs, feet and toes, plus three-joint finger chains.
+- The Character Workshop exposes Height, Build, Head, Arms and Legs proportion controls.
+- The modular parts shelf contains human/wolf heads, horns, ears, wings, a five-segment tail, an extra arm, torso, pelvis, upper arm, forearm, hand, thigh, shin and foot.
+- Accessory groups attach to the owning character's named bones, stay independently selectable in the Project tree and can be moved or resized without losing the character's rig.
+- The rig system recognises this model as already articulated. **Do not use Bind Skin** on it; use Create/Bind for imported unrigged meshes instead.
+- Desktop layout is an optional responsive arrangement of the existing app, not Blender running inside the browser. It is most useful on a wider screen or phone in landscape.
+
+The first R15 workshop is a procedural blockout foundation. It still needs visual checking, proportion tuning and bend testing on the target phone before it should be treated as a production-ready final avatar. For advanced external editing, the Character tab links to Blockbench, Mesh Editor and the Three.js Editor.
