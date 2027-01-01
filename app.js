@@ -643,7 +643,7 @@ requestAnimationFrame(animate);
 // --- Add buttons and initial project recovery ---
 $('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
 $('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
-$$('[data-kit]').forEach(b=>b.onclick=()=>{const obj=buildKit(b.dataset.kit);obj.position.y=b.dataset.kit==='mannequin'?0:0;registerObject(obj);frameObject(obj);});
+$('[data-kit]').forEach(b=>b.onclick=()=>{const obj=buildKit(b.dataset.kit);obj.position.y=0;if(obj.userData.rigPreferredPreset){$('#rigPreset').value=obj.userData.rigPreferredPreset;$('#guidedRigTarget').value=obj.userData.rigPreferredPreset;}registerObject(obj);frameObject(obj);});
 $('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');
 
