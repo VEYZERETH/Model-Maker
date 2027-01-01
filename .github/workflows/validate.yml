@@ -140,8 +140,10 @@ jobs:
           if (!character.includes('export function buildR15Character') || !character.includes('export function createCharacterPart') || !character.includes('export function updateR15CharacterShape')) {
             throw new Error('Character workbench exports are incomplete.');
           }
-          if (!character.includes('LeftLowerArm') || !character.includes('LeftLowerLeg') || !character.includes('Left_Index_1')) {
-            throw new Error('R15 character does not contain connected arm, leg and finger joints.');
+          if (!character.includes("const lowerArm=makeBone(upperArm,side+'LowerArm'") ||
+              !character.includes("const lowerLeg=makeBone(upperLeg,side+'LowerLeg'") ||
+              !character.includes('function fingerChain(hand, side, finger')) {
+            throw new Error('R15 character does not contain connected arm, leg and finger joint generators.');
           }
           if (!rig.includes('modelMakerRigidRig') || !rig.includes('This R15 character is already articulated')) {
             throw new Error('Rig system does not protect pre-articulated R15 body parts from automatic skin binding.');
