@@ -66,7 +66,15 @@
             <button class="quick-card" data-kit="barrel"><span>◉</span><b>Barrel</b><small>Prop kit</small></button>
             <button class="quick-card" data-kit="sword"><span>⚔</span><b>Sword</b><small>Prop kit</small></button>
             <button class="quick-card" data-kit="mannequin"><span>♙</span><b>Mannequin</b><small>Rig practice</small></button>
+            <button class="quick-card" data-kit="gylphBlock"><span>▣</span><b>GYLPH Block</b><small>Game character</small></button>
           </div>
+          <div class="section-label section-gap">QUICK ANIMATED FX ASSETS</div>
+          <div class="button-grid">
+            <button data-fx-preset="bladeSlash">Blade slash</button>
+            <button data-fx-preset="impactBurst">Impact burst</button>
+            <button data-fx-preset="groundSlam">Ground slam</button>
+          </div>
+          <p class="help-text">Creates separate low-poly effect geometry with a short reusable animation clip. Preview it, then use Export GLB to save the effect asset for GYLPH.</p>
           <div class="section-label section-gap">PRIMITIVES</div>
           <div class="button-grid">
             <button data-primitive="box">Cube</button><button data-primitive="sphere">Sphere</button><button data-primitive="cylinder">Cylinder</button><button data-primitive="cone">Cone</button><button data-primitive="torus">Torus</button><button data-primitive="capsule">Capsule</button><button data-primitive="plane">Plane</button><button data-primitive="rounded">Rounded box</button><button data-primitive="gear">Gear</button><button data-primitive="pipe">Pipe</button><button data-primitive="rock">Rock</button><button data-primitive="stairs">Stairs</button><button data-primitive="icosphere">Icosphere</button><button data-primitive="knot">Torus knot</button>
@@ -115,6 +123,7 @@
             <div class="button-row"><button id="guidedPlaceBtn" class="primary-btn">Place selected landmark</button><button id="guidedCancelPlaceBtn">Stop placement</button></div>
             <label class="field-label">Trace a body chain<select id="guidedTraceChain"><option value="torso">Torso · root to head</option><option value="leftArm">Left arm · shoulder to palm</option><option value="rightArm">Right arm · shoulder to palm</option><option value="leftLeg">Left leg · hip to toe</option><option value="rightLeg">Right leg · hip to toe</option></select></label>
             <div class="button-row"><button id="guidedTraceFrontBtn">Trace chain · Front</button><button id="guidedTraceSideBtn">Trace chain · Side</button></div>
+            <label class="field-label">Build skeleton type<select id="guidedRigTarget"><option value="gylphBlock">GYLPH Block Humanoid · game compatible</option><option value="gylphDwarf">GYLPH Dwarf · short/broad rig</option><option value="gylphAngel">GYLPH Angel · wings</option><option value="gylphSnakefolk">GYLPH Snakefolk · tail</option><option value="gylphDraconic">GYLPH Draconic · wings + tail</option><option value="human">Detailed Humanoid · full fingers</option></select></label>
             <label class="guided-check"><input id="guidedMirrorToggle" type="checkbox" checked> Mirror left-side landmarks to the right when building</label>
             <div id="guidedProgress" class="notice">0/14 required landmarks placed. Place or trace the torso and left-side limbs. Side-depth refinement is recommended before building.</div>
             <div class="button-row"><button id="guidedBuildBtn" class="primary-btn">Build guided skeleton</button><button id="guidedMirrorBtn">Mirror left → right now</button></div>
@@ -123,7 +132,7 @@
             <div class="button-row"><button id="guidedUndoBtn">Undo last landmark</button><button id="guidedClearOneBtn">Clear selected</button><button id="guidedClearAllBtn" class="danger-btn">Clear all</button></div>
             <p class="guided-footnote">On phones, the Rig drawer closes automatically after you start a tap or trace so the full character stays visible; reopen Rig from the bottom navigation between strokes. Tracing follows the visible model surface as a placement guide; it does not understand hair or clothing as anatomy. For the most accurate 3D result, do a front pass and a side-depth pass. Right-side landmarks can be placed manually after mirroring.</p>
           </div>
-          <label class="field-label">Rig preset<select id="rigPreset"><option value="human">Humanoid — full body + fingers</option><option value="quadruped">Quadruped — four legs + tail</option><option value="bird">Bird — wings + legs</option><option value="spider">Spider — eight legs</option><option value="serpent">Serpent — spine chain</option><option value="simple">Simple — root + spine</option></select></label>
+          <label class="field-label">Rig preset<select id="rigPreset"><option value="gylphBlock">GYLPH Block Humanoid · 22 compatible bones</option><option value="gylphDwarf">GYLPH Dwarf · short/broad rig</option><option value="gylphAngel">GYLPH Angel · wing bones</option><option value="gylphSnakefolk">GYLPH Snakefolk · tail bones</option><option value="gylphDraconic">GYLPH Draconic · wing + tail bones</option><option value="human">Humanoid — full body + fingers</option><option value="quadruped">Quadruped — four legs + tail</option><option value="bird">Bird — wings + legs</option><option value="spider">Spider — eight legs</option><option value="serpent">Serpent — spine chain</option><option value="simple">Simple — root + spine</option></select></label>
           <div class="button-row"><button id="autoRigBtn" class="primary-btn">Create / rebuild rig</button><button id="bindBtn">Bind skin</button></div>
           <div class="button-row"><button id="resetRigBtn">Reset rig</button><button id="restPoseBtn">Rest pose</button><button id="rigXrayBtn" class="active">X-ray</button></div>
           <div class="section-label section-gap">STEP 2 · EASY HAND RIGGING</div>
@@ -150,7 +159,8 @@
           <div class="button-row"><button id="weightAddBtn">Weight paint +</button><button id="weightEraseBtn">Weight paint −</button><button id="weightOffBtn">Stop paint</button></div>
           <label class="range-label">Weight brush <input id="weightRadius" type="range" min="0.03" max="0.55" step="0.01" value="0.16"><output id="weightRadiusOut">0.16</output></label>
           <div class="section-label section-gap">POSE & ANIMATION</div>
-          <div class="button-row"><button data-pose="Idle">Idle</button><button data-pose="Walk">Walk</button><button data-pose="Wave">Wave</button><button id="stopAnimationBtn">Stop</button></div>
+          <div class="button-row"><button data-pose="Idle">Idle</button><button data-pose="Walk">Walk</button><button data-pose="Wave">Wave</button><button data-pose="Jump">Jump</button><button data-pose="Fall">Fall</button><button data-pose="Landing">Land</button></div>
+          <div class="button-row"><button data-pose="Slash">Slash</button><button data-pose="Dash">Dash</button><button data-pose="Hit">Hit</button><button data-pose="Cast">Cast</button><button id="stopAnimationBtn">Stop</button></div>
           <label class="field-label">Imported animation<select id="importedAnimation"><option value="">No imported clips</option></select></label>
           <button id="playImportedAnimationBtn">Play selected clip</button>
           <p class="help-text">Automatic rigging is a starting estimate. Imported characters with unusual proportions, overlapping limbs or stylised hands may need small corrections. Save a project copy before binding a production character.</p>

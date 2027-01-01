@@ -86,7 +86,37 @@ function buildMannequin(){const g=new THREE.Group();g.name='Practice Mannequin';
   for(const s of [-1,1]){part(new CapsuleGeometry(.075,.3,6,12),cloth,[s*.27,1.42,0],[0,0,s*.2]);part(new CapsuleGeometry(.065,.28,6,12),skin,[s*.47,1.17,.01],[0,0,s*.32]);part(new SphereGeometry(.085,14,10),skin,[s*.59,1.02,.03]);for(let f=0;f<5;f++){const x=s*(.54+(f-2)*.035);part(new CapsuleGeometry(.018,.09,4,8),skin,[x,.92,.04+Math.abs(f-2)*.008],[0,0,s*.04]);}
     part(new CapsuleGeometry(.09,.42,6,12),cloth,[s*.13,.72,0]);part(new CapsuleGeometry(.075,.38,6,12),dark,[s*.13,.32,0]);part(new BoxGeometry(.18,.1,.32),dark,[s*.13,.07,.07]);}
   return g;}
-function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();default:return buildCrate();}}
+function buildGylphBlockCharacter(){
+  const g=new THREE.Group();g.name='GYLPH Block Character';
+  const body='#d3dbe6',joint='#aab8c8',dark='#172330',face='#070d16',accent='#7d9ab5';
+  const box=(name,size,pos,color=body,rot=[0,0,0],bevel=.025)=>{
+    const part=mesh(new RoundedBoxGeometry(size[0],size[1],size[2],2,bevel),color,name);
+    part.position.set(pos[0],pos[1],pos[2]);part.rotation.set(rot[0],rot[1],rot[2]);g.add(part);return part;
+  };
+  // Neutral A/T hybrid pose, feet on y=0, local +Z is the face direction.
+  box('Pelvis',[.46,.27,.32],[0,.91,0],joint);
+  box('Torso_Lower',[.52,.34,.31],[0,1.20,0],body);
+  box('Chest',[.68,.36,.34],[0,1.49,0],body);
+  box('Neck',[.18,.16,.18],[0,1.75,0],joint,[0,0,0]);
+  box('Head',[.43,.43,.37],[0,1.96,0],body);
+  for(const side of [-1,1]){
+    const tag=side<0?'Left':'Right';
+    box(`${tag}_Shoulder`,[.23,.23,.27],[side*.37,1.52,0],joint,[0,0,side*.08]);
+    box(`${tag}_UpperArm`,[.35,.19,.22],[side*.52,1.40,0],body,[0,0,side*-.12]);
+    box(`${tag}_LowerArm`,[.31,.17,.20],[side*.79,1.25,.01],joint,[0,0,side*-.12]);
+    box(`${tag}_Hand`,[.22,.13,.24],[side*.99,1.19,.035],body);
+    box(`${tag}_UpperLeg`,[.25,.48,.27],[side*.15,.68,0],body);
+    box(`${tag}_LowerLeg`,[.23,.43,.25],[side*.15,.245,0],joint);
+    box(`${tag}_Foot`,[.27,.14,.43],[side*.15,.08,.105],body);
+  }
+  // Basic original face. Model Maker's face variants can replace this later.
+  box('Eye_Left',[.075,.055,.025],[-.105,2.005,.197],face);
+  box('Eye_Right',[.075,.055,.025],[.105,2.005,.197],face);
+  box('Mouth_Neutral',[.14,.022,.025],[0,1.875,.198],accent);
+  g.userData.modelMakerObject=true;g.userData.gylphBlockStarter=true;
+  return g;
+}
+function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();case'gylphBlock':return buildGylphBlockCharacter();default:return buildCrate();}}
 
 // The selected-bone callout is a lightweight DOM label projected over the 3D viewport.
 let boneLabelsEnabled=true;
@@ -124,6 +154,11 @@ function boneAnatomyInfo(name){
     Head:['Head','Head control · centre of the skull']
   };
   if(fixed[raw])return {title:fixed[raw][0],detail:fixed[raw][1]};
+  const wing=raw.match(/^(Left|Right)Wing(Root|Mid|Tip)$/);
+  if(wing){const stage={Root:'wing socket',Mid:'middle wing joint',Tip:'wing tip'}[wing[2]];return {title:`${wing[1]} ${stage}`,detail:'Wing extension bone · adjust to the shoulder-blade and wing-mesh line'};}
+  if(raw==='TailRoot')return {title:'Tail root',detail:'Tail base · connects to the pelvis / lower torso'};
+  const tailMatch=raw.match(/^Tail_(\d{2})$/);
+  if(tailMatch)return {title:`Tail segment ${Number(tailMatch[1])}`,detail:'Tail extension bone · follows the lower-body or tail centreline'};
   const side=raw.startsWith('Left')?'Left':raw.startsWith('Right')?'Right':'';
   const sideWord=side?`${side} `:'';
   const tail=side?raw.slice(side.length):raw;
@@ -267,15 +302,178 @@ $('#aiImage').onchange=e=>{aiFile=e.target.files[0]||null;$('#aiFileName').textC
 $('#clearTokenBtn').onclick=()=>{$('#hfToken').value='';toast('Token cleared from the page.');};
 $('#generateAiBtn').onclick=async()=>{const token=$('#hfToken').value.trim();if(!aiFile)return toast('Choose a reference image first.');if(!token)return toast('Paste a Hugging Face read token first.');const btn=$('#generateAiBtn'),status=$('#aiProgress');btn.disabled=true;try{const file=await generateTrellis2({file:aiFile,token,resolution:$('#aiResolution').value,decimationTarget:+$('#aiFaces').value,textureSize:+$('#aiTexture').value,onProgress:m=>{status.textContent=m;setStatus(m);}});status.textContent='Loading generated GLB…';await import3D(file);status.textContent='Generated model added. Inspect topology and scale before editing or rigging.';aiFile=null;$('#aiImage').value='';$('#aiFileName').textContent='No image selected';}catch(e){console.error(e);status.textContent=e.message||'Generation failed.';toast('TRELLIS.2: '+(e.message||'generation failed'));}finally{btn.disabled=false;}};
 
+// --- Low-poly animated FX asset presets ---
+function makeFxPreset(kind){
+  const config={
+    bladeSlash:{name:'FX_BladeSlash',duration:.62},
+    impactBurst:{name:'FX_ImpactBurst',duration:.82},
+    groundSlam:{name:'FX_GroundSlam',duration:.9}
+  }[kind];
+  if(!config)throw new Error('Choose a supported FX preset.');
+  const group=new THREE.Group();group.name=config.name;
+  const tracks=[];
+  const addPart=(name,geometry,color,position,rotation,scale,delta)=>{
+    const part=mesh(geometry,color,name);
+    const mat=part.material;
+    mat.emissive=new THREE.Color(color);
+    mat.emissiveIntensity=.65;
+    mat.roughness=.28;
+    part.position.set(...position);
+    part.rotation.set(...rotation);
+    part.scale.set(...scale);
+    group.add(part);
+    const end=[position[0]+delta[0],position[1]+delta[1],position[2]+delta[2]];
+    const q0=part.quaternion.clone();
+    const q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0]+delta[3],rotation[1]+delta[4],rotation[2]+delta[5]));
+    tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,[0,config.duration*.42,config.duration],[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
+    const qValues=[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w];
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,[0,config.duration*.42,config.duration],[...qValues.slice(0,4),...qValues.slice(4,8),...qValues.slice(8,12)]));
+    tracks.push(new THREE.VectorKeyframeTrack(`${name}.scale`,[0,config.duration*.72,config.duration],[...scale,scale[0]*.58,scale[1]*.58,scale[2]*.58,.001,.001,.001]));
+    return part;
+  };
+
+  if(kind==='bladeSlash'){
+    for(let i=0;i<5;i++){
+      const t=i/4;
+      addPart(`SlashBlade_${i+1}`,new THREE.BoxGeometry(.62-t*.12,.035,.075),i%2?'#8c43ed':'#ed315f',
+        [(t-.5)*.72,.08+Math.sin(t*Math.PI)*.15,.08],
+        [0,0,(t-.5)*.72],[1,1,1],[(t-.5)*.3,.12,0,0,0,(t-.5)*.35]);
+    }
+    addPart('SlashFlash',new THREE.SphereGeometry(.12,10,8),'#f7b7ff',[0,.08,.04],[0,0,0],[1,1,1],[0,.14,0,0,0,0]);
+  }else if(kind==='impactBurst'){
+    addPart('ImpactCore',new THREE.IcosahedronGeometry(.17,1),'#f4d5ff',[0,0,0],[0,0,0],[1,1,1],[0,.2,0,0,0,0]);
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI*2,spread=.72+(i%3)*.16;
+      addPart(`ImpactShard_${i+1}`,new THREE.ConeGeometry(.09,.42+(i%2)*.1,5),i%2?'#a23cf0':'#f2386c',
+        [Math.cos(a)*.12,Math.sin(a)*.12,.02],[Math.PI/2,0,a],[1,1,1],
+        [Math.cos(a)*spread,Math.sin(a)*spread,.12,Math.cos(a)*.3,Math.sin(a)*.3,1.3]);
+    }
+  }else{
+    addPart('ShockwaveRing',new THREE.TorusGeometry(.42,.035,6,28),'#9b55ed',[0,.02,0],[Math.PI/2,0,0],[1,1,1],[0,0,0,0,0,0]);
+    for(let i=0;i<8;i++){
+      const a=i/8*Math.PI*2;
+      addPart(`GroundShard_${i+1}`,new THREE.ConeGeometry(.1,.4+(i%2)*.12,5),i%2?'#ef3c69':'#9142ec',
+        [Math.cos(a)*.34,.08,Math.sin(a)*.34],[0,0,-a],[1,1,1],
+        [Math.cos(a)*.7,.48,Math.sin(a)*.7,0,0,(i%2?1:-1)*1.2]);
+    }
+  }
+
+  const clip=new THREE.AnimationClip(config.name,config.duration,tracks);
+  registerObject(group,config.name);
+  importedClips.set(group,[clip]);
+  refreshImportedAnimations();
+  toast(`${config.name} created. Preview it, then export GLB to keep its animation.`);
+  playAnimationClip(group,clip);
+  return group;
+}
+
 // --- Animation preview and imported animation clips ---
 function refreshImportedAnimations(){const sel=$('#importedAnimation');if(!sel)return;const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}
-function playAnimationClip(root,clip){if(!root||!clip)return;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();action.setLoop(THREE.LoopRepeat,Infinity);action.play();toast(`Playing ${clip.name||'animation'}.`);}
+function playAnimationClip(root,clip){if(!root||!clip)return;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();const looping=['Idle','Walk','Sprint'].includes(clip.name);action.setLoop(looping?THREE.LoopRepeat:THREE.LoopOnce,looping?Infinity:1);action.clampWhenFinished=!looping;action.play();toast(`Playing ${clip.name||'animation'}${looping?' (loop)':' (one-shot)'}.`);}
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
-function makeRigClip(name){if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');rig.restPose();const tracks=[];const qTrack=(boneName,axis,angles,times)=>{const b=rig.boneByName.get(boneName);if(!b)return;const base=b.quaternion.clone(),values=[];for(const a of angles){const q=quatAt(base,axis,a);values.push(q.x,q.y,q.z,q.w);}tracks.push(new THREE.QuaternionKeyframeTrack(`${boneName}.quaternion`,times,values));};
-  if(name==='Wave'){qTrack('LeftUpperArm','z',[0,-.8,-.3,-.8,0],[0,.25,.55,.85,1.15]);qTrack('LeftForearm','z',[0,-.8,-.2,-.8,0],[0,.25,.55,.85,1.15]);}
-  else if(name==='Walk'){qTrack('LeftThigh','x',[.28,-.28,.28],[0,.5,1]);qTrack('RightThigh','x',[-.28,.28,-.28],[0,.5,1]);qTrack('LeftKnee','x',[0,.35,0],[0,.5,1]);qTrack('RightKnee','x',[.35,0,.35],[0,.5,1]);}
-  else{const hips=rig.boneByName.get('Hips')||rig.boneByName.get('Root');if(hips){const y=hips.position.y;tracks.push(new THREE.VectorKeyframeTrack(`${hips.name}.position`,[0,.5,1,1.5],[hips.position.x,y,hips.position.z,hips.position.x,y+.018,hips.position.z,hips.position.x,y,hips.position.z,hips.position.x,y+.018,hips.position.z]));}}
-  if(!tracks.length)throw new Error(`The ${name} preview does not match this rig preset.`);return new THREE.AnimationClip(name,-1,tracks);
+function makeRigClip(name){
+  if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');
+  rig.restPose();
+  const tracks=[];
+  const findBone=(...names)=>names.map(n=>rig.boneByName.get(n)).find(Boolean);
+  const qTrack=(names,axis,angles,times)=>{
+    const b=findBone(...names);if(!b)return false;
+    const base=b.quaternion.clone(),values=[];
+    for(const angle of angles){const q=quatAt(base,axis,angle);values.push(q.x,q.y,q.z,q.w);}
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`,times,values));
+    return true;
+  };
+  const pTrack=(names,times,offsets)=>{
+    const b=findBone(...names);if(!b)return false;
+    const p=b.position.clone(),values=[];
+    for(const offset of offsets)values.push(p.x+offset[0],p.y+offset[1],p.z+offset[2]);
+    tracks.push(new THREE.VectorKeyframeTrack(`${b.name}.position`,times,values));
+    return true;
+  };
+  const L=(name)=>[`Left${name}`,name==='UpperLeg'?'LeftThigh':name==='LowerLeg'?'LeftKnee':name==='LowerArm'?'LeftForearm':`Left${name}`];
+  const R=(name)=>[`Right${name}`,name==='UpperLeg'?'RightThigh':name==='LowerLeg'?'RightKnee':name==='LowerArm'?'RightForearm':`Right${name}`];
+
+  if(name==='Idle'){
+    const t=[0,.5,1,1.5,2];
+    qTrack(['Spine'],'x',[0,.012,0,-.012,0],t);
+    qTrack(['Head'],'z',[0,.012,0,-.012,0],t);
+  }else if(name==='Walk'){
+    const t=[0,.55,1.1];
+    qTrack(L('UpperLeg'),'x',[.34,-.34,.34],t);
+    qTrack(R('UpperLeg'),'x',[-.34,.34,-.34],t);
+    qTrack(L('LowerLeg'),'x',[0,.48,0],t);
+    qTrack(R('LowerLeg'),'x',[.48,0,.48],t);
+    qTrack(['LeftShoulder'],'x',[-.28,.28,-.28],t);
+    qTrack(['RightShoulder'],'x',[.28,-.28,.28],t);
+  }else if(name==='Wave'){
+    const t=[0,.35,.75,1.15,1.6];
+    qTrack(['RightShoulder'],'z',[0,-.72,-.72,-.72,0],t);
+    qTrack(R('UpperArm'),'x',[0,-.3,-.3,-.3,0],t);
+    qTrack(R('LowerArm'),'x',[0,-1.1,-.65,-1.1,0],t);
+  }else if(name==='Jump'){
+    const t=[0,.18,.45,.75];
+    qTrack(['LeftShoulder'],'z',[0,.65,.65,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.65,-.65,0],t);
+    qTrack(L('UpperLeg'),'x',[0,.42,.42,0],t);
+    qTrack(R('UpperLeg'),'x',[0,.42,.42,0],t);
+    qTrack(L('LowerLeg'),'x',[0,.72,.72,0],t);
+    qTrack(R('LowerLeg'),'x',[0,.72,.72,0],t);
+    pTrack(['Hips'],t,[[0,0,0],[0,.055,0],[0,.06,0],[0,0,0]]);
+  }else if(name==='Fall'){
+    const t=[0,.45,.95,1.4];
+    qTrack(['LeftShoulder'],'z',[0,.78,.78,.62],t);
+    qTrack(['RightShoulder'],'z',[0,-.78,-.78,-.62],t);
+    qTrack(L('UpperLeg'),'x',[0,.22,.32,.22],t);
+    qTrack(R('UpperLeg'),'x',[0,.22,.32,.22],t);
+    qTrack(['Spine'],'x',[0,-.18,-.2,-.18],t);
+  }else if(name==='Land'||name==='Landing'){
+    const t=[0,.15,.5,.9];
+    qTrack(L('UpperLeg'),'x',[0,.52,.3,0],t);
+    qTrack(R('UpperLeg'),'x',[0,.52,.3,0],t);
+    qTrack(L('LowerLeg'),'x',[0,.72,.38,0],t);
+    qTrack(R('LowerLeg'),'x',[0,.72,.38,0],t);
+    qTrack(['Spine'],'x',[0,.16,.08,0],t);
+    pTrack(['Hips'],t,[[0,0,0],[0,-.075,0],[0,-.035,0],[0,0,0]]);
+  }else if(name==='Slash'){
+    const t=[0,.12,.27,.43,.65];
+    qTrack(['Spine','Chest'],'y',[0,.18,-.42,.22,0],t);
+    qTrack(['UpperChest','Chest'],'y',[0,.22,-.28,.12,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.3,-.95,-.22,0],t);
+    qTrack(R('UpperArm'),'x',[0,-.28,-.68,-.22,0],t);
+    qTrack(R('LowerArm'),'x',[0,-.2,-1.05,-.3,0],t);
+  }else if(name==='Dash'){
+    const t=[0,.12,.32,.5];
+    qTrack(['Spine','Chest'],'x',[0,.3,.3,0],t);
+    qTrack(['LeftShoulder'],'x',[0,-.42,-.42,0],t);
+    qTrack(['RightShoulder'],'x',[0,-.42,-.42,0],t);
+    qTrack(L('UpperLeg'),'x',[0,-.22,-.22,0],t);
+    qTrack(R('UpperLeg'),'x',[0,.22,.22,0],t);
+  }else if(name==='Hit'){
+    const t=[0,.08,.2,.4];
+    qTrack(['Spine','Chest'],'x',[0,-.32,-.2,0],t);
+    qTrack(['Head'],'x',[0,.18,.1,0],t);
+    qTrack(['LeftShoulder'],'z',[0,.22,.12,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.22,-.12,0],t);
+  }else if(name==='Cast'){
+    const t=[0,.2,.55,.9];
+    qTrack(['Spine','Chest'],'x',[0,-.08,-.08,0],t);
+    qTrack(['RightShoulder'],'z',[0,-.78,-.78,0],t);
+    qTrack(R('UpperArm'),'x',[0,-.42,-.42,0],t);
+    qTrack(R('LowerArm'),'x',[0,-.6,-.6,0],t);
+  }
+
+  if(!tracks.length)throw new Error(`The ${name} preview does not match this rig preset.`);
+  const durations={Idle:2,Walk:1.1,Wave:1.6,Jump:.75,Fall:1.4,Land:.9,Landing:.9,Slash:.65,Dash:.5,Hit:.4,Cast:.9};
+  const clip=new THREE.AnimationClip(name,durations[name]||1,tracks);
+  // Keep generated clips in the same collection consumed by GLB export.
+  const existing=importedClips.get(selected)||[];
+  const next=[...existing.filter(item=>item.name!==name),clip];
+  importedClips.set(selected,next);
+  refreshImportedAnimations();
+  const clipIndex=next.findIndex(item=>item.name===name);
+  if(clipIndex>=0)$('#importedAnimation').value=String(clipIndex);
+  toast(`${name} animation added to the character. Export GLB to keep it.`);
+  return clip;
 }
 $$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
 $('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
@@ -293,7 +491,7 @@ $('#guidedCancelPlaceBtn').onclick=()=>{rig.cancelGuidedPlacement();updateViewpo
 $('#guidedTraceFrontBtn').onclick=()=>{try{setWeightPaintMode('off');setCameraView('front');rig.beginGuidedTrace({chain:$('#guidedTraceChain').value,plane:'front'});updateViewportMode();toast('Draw one continuous stroke along the selected body chain.');collapsePanelForViewportGesture();}catch(e){toast(e.message);}};
 $('#guidedTraceSideBtn').onclick=()=>{try{setWeightPaintMode('off');setCameraView('side');rig.beginGuidedTrace({chain:$('#guidedTraceChain').value,plane:'side'});updateViewportMode();toast('Trace the same body chain from the side to refine its depth.');collapsePanelForViewportGesture();}catch(e){toast(e.message);}};
 $('#guidedMirrorBtn').onclick=()=>{try{const n=rig.mirrorGuidedLandmarks();updateGuidedProgress();pushHistory();queueAutosave();toast(`Mirrored ${n} landmarks. You can correct right-side landmarks individually.`);}catch(e){toast(e.message);}};
-$('#guidedBuildBtn').onclick=()=>{try{const count=rig.buildFromGuided({mirror:$('#guidedMirrorToggle').checked});rig.cancelGuidedPlacement();updateViewportMode();updateGuidedProgress();pushHistory();queueAutosave();toast(`Guided skeleton built: ${count} bones. Select entire skeleton to reposition it.`);}catch(e){toast(e.message);}};
+$('#guidedBuildBtn').onclick=()=>{try{const count=rig.buildFromGuided({mirror:$('#guidedMirrorToggle').checked,preset:$('#guidedRigTarget').value});rig.cancelGuidedPlacement();updateViewportMode();updateGuidedProgress();pushHistory();queueAutosave();toast(`Guided skeleton built: ${count} bones. Select entire skeleton to reposition it.`);}catch(e){toast(e.message);}};
 $('#guidedValidateBtn').onclick=()=>{try{const result=rig.validateRigPreview();const el=$('#guidedValidation');el.textContent=result.ok?`PASS · ${result.checks.join(' · ')}. Inspect front and side views before binding.`:`REVIEW REQUIRED · ${result.issues.join(' · ')}. Correct these items, then check again.`;el.classList.toggle('validation-ok',result.ok);el.classList.toggle('validation-warn',!result.ok);toast(result.ok?'Rig check passed. Still inspect the mesh deformation after binding.':'Rig check found items to inspect.');}catch(e){toast(e.message);}};
 $('#guidedUndoBtn').onclick=()=>{try{rig.undoGuidedLandmark();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#guidedClearOneBtn').onclick=()=>{try{rig.clearGuidedLandmark($('#guidedLandmark').value);updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
@@ -330,7 +528,8 @@ function animate(now){requestAnimationFrame(animate);const delta=Math.min(animat
 requestAnimationFrame(animate);
 
 // --- Add buttons and initial project recovery ---
-$$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
+$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
+$('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
 $$('[data-kit]').forEach(b=>b.onclick=()=>{const obj=buildKit(b.dataset.kit);obj.position.y=b.dataset.kit==='mannequin'?0:0;registerObject(obj);frameObject(obj);});
 $('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');

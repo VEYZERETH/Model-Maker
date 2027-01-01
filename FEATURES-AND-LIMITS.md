@@ -7,10 +7,10 @@
 | Materials | PBR colour, roughness, metalness, lighting and UV image textures | No UV unwrap editor |
 | Import | GLB/GLTF, OBJ and STL | Single-file GLB recommended; OBJ MTL and external GLTF resources are not bundled |
 | Export | GLB, OBJ and STL | OBJ/STL do not carry skeletal animation or skinning |
-| Rigging | Human, quadruped, bird, spider, serpent and simple presets | Presets are starting estimates; inspect and adjust before binding |
+| Rigging | Human, GYLPH Block Humanoid (22 animation-compatible core names + Root control), quadruped, bird, spider, serpent and simple presets | Presets are starting estimates; inspect and adjust before binding |
 | Skin weights | Proximity-based automatic weights, weight brush, normalization, test bend | Not professional heat/voxel binding; manual cleanup may be needed |
 | Fingers | Palm + five starter chains per hand, drag-to-trace one finger | User chooses each finger and traces it; no full-hand semantic auto-detection |
-| Animation | Imported clip playback and simple Idle / Walk / Wave previews | No full custom keyframe timeline editor in this rebuild |
+| Animation | Imported clip playback plus Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast preview clips; generated presets are included in GLB export | No facial animation or full game combat logic; inspect each exported clip on the target rig |
 | Project safety | IndexedDB autosave, `.mmproj` backup, undo/redo | Autosave is local to one browser; animation clip library is not included in `.mmproj` |
 | AI 3D | TRELLIS.2 Hugging Face bridge | Remote queue, GPU allowance and quality are not guaranteed |
 
@@ -34,7 +34,37 @@ A finger trace creates/refines three connected bone segments. It does not increa
 - Trace the torso centreline, either arm or either leg in Front and Side passes. The app samples the visible target mesh and interpolates named landmarks along the traced path.
 - Choose all visible mesh surfaces or a separate body mesh where available.
 - Mirror left-side landmarks to the right, then optionally place right-side corrections.
-- Preview guide markers, undo the most recent landmark edit, clear one/all landmarks, build a Humanoid skeleton and run geometric pre-bind checks.
+- Preview guide markers, undo the most recent landmark edit, clear one/all landmarks, build either a Detailed Humanoid or GYLPH race skeleton and run geometric pre-bind checks.
 - Select the entire skeleton by selecting Root; the transform gizmo moves all descendants together. Centre rig root is intended for pre-bind alignment.
 
-Limitations: geometry-only tracing does not understand anatomy, hair, clothes or internal bone centres. Front and Side passes are 2.5D guides whose resulting 3D joints require visual inspection. The guided builder targets the Humanoid preset; other rig presets continue to use automatic creation.
+Limitations: geometry-only tracing does not understand anatomy, hair, clothes or internal bone centres. Front and Side passes are 2.5D guides whose resulting 3D joints require visual inspection. The guided builder supports Detailed Humanoid, GYLPH Block, GYLPH Dwarf, GYLPH Angel, GYLPH Snakefolk and GYLPH Draconic targets. Other non-GYLPH rig presets continue to use automatic creation.
+
+
+## GYLPH block-character pipeline
+
+- Choose **GYLPH Block Humanoid** for stylised blocky characters. It creates a neutral Root control plus the 22 core names used by the approved GYLPH v6 skeleton: Hips, Spine, Chest, UpperChest, Neck, Head, shoulders, upper/lower arms, hands, upper/lower legs, feet and toes.
+- This preset intentionally omits finger chains to keep the game rig lightweight. Use it for block-style hands; use the regular Humanoid preset where articulated fingers are needed.
+- Build and bind the skeleton, preview the short game-style clips, then export GLB. Generated clips are registered with the selected character and are included in GLB export.
+- GYLPH's current movement controller still chooses its own embedded Idle/Walk/Sprint/Jump/Fall/Landing reference clips by name. Model Maker previews are an authoring/export tool; they do not automatically replace the live game's clips.
+
+## Animation preview clips
+
+Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast are lightweight preview motions. They are intended as blockout clips for timing and silhouette, not final combat animation. Use a duplicated project/model before editing a character, test on the actual skeleton, and export GLB to preserve the generated clips.
+
+ 
+## GYLPH race extension skeletons
+
+- GYLPH Dwarf uses the 22-bone core against a shorter/broader source mesh; the model proportions must be created in the mesh itself.
+- GYLPH Angel adds Left/Right WingRoot, WingMid and WingTip chains.
+- GYLPH Snakefolk adds TailRoot and Tail_01 through Tail_08. It retains the humanoid core names for compatibility; its final serpentine mesh may not use the two leg branches.
+- GYLPH Draconic adds both wing chains and TailRoot/Tail_01 through Tail_05.
+- These are skeleton templates. They do not create final race meshes or special locomotion/collision systems. Inspect and adjust the extension bones to each race mesh.
+
+ 
+## GYLPH race extension skeletons
+
+- GYLPH Dwarf uses the 22-bone core against a shorter/broader source mesh; the model proportions must be created in the mesh itself.
+- GYLPH Angel adds Left/Right WingRoot, WingMid and WingTip chains.
+- GYLPH Snakefolk adds TailRoot and Tail_01 through Tail_08. It retains the humanoid core names for compatibility; its final serpentine mesh may not use the two leg branches.
+- GYLPH Draconic adds both wing chains and TailRoot/Tail_01 through Tail_05.
+- These are skeleton templates. They do not create final race meshes or special locomotion/collision systems. Inspect and adjust the extension bones to each race mesh.

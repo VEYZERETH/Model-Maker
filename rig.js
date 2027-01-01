@@ -88,7 +88,51 @@ export class RigStudio {
     const make=(name,pos,parent)=>this.addBone(name,pos,parent);
     const rootY=['quadruped','bird','spider','serpent'].includes(preset)?c.y:y0+h*.06;
     make('Root',V(c.x,rootY,c.z),null);
-    if(preset==='simple'){
+    if(preset.startsWith('gylph')){
+      // GYLPH game-compatible block humanoid: the same 22 core bone names
+      // as the approved v6 skeleton, plus a neutral Root control at the feet.
+      make('Hips',V(c.x,y0+h*.44,c.z),'Root');
+      make('Spine',V(c.x,y0+h*.55,c.z),'Hips');
+      make('Chest',V(c.x,y0+h*.68,c.z),'Spine');
+      make('UpperChest',V(c.x,y0+h*.74,c.z),'Chest');
+      make('Neck',V(c.x,y0+h*.84,c.z),'UpperChest');
+      make('Head',V(c.x,y0+h*.93,c.z),'Neck');
+      for(const side of ['Left','Right']){
+        const sign=side==='Left'?-1:1;
+        make(`${side}Shoulder`,V(c.x+sign*w*.235,y0+h*.735,c.z),'UpperChest');
+        make(`${side}UpperArm`,V(c.x+sign*w*.39,y0+h*.665,c.z),`${side}Shoulder`);
+        make(`${side}LowerArm`,V(c.x+sign*w*.525,y0+h*.615,c.z),`${side}UpperArm`);
+        make(`${side}Hand`,V(c.x+sign*w*.575,y0+h*.61,zf),`${side}LowerArm`);
+        make(`${side}UpperLeg`,V(c.x+sign*w*.105,y0+h*.43,c.z),'Hips');
+        make(`${side}LowerLeg`,V(c.x+sign*w*.115,y0+h*.225,c.z),`${side}UpperLeg`);
+        make(`${side}Foot`,V(c.x+sign*w*.115,y0+h*.055,c.z+d*.035),`${side}LowerLeg`);
+        make(`${side}Toes`,V(c.x+sign*w*.115,y0+h*.045,zf+d*.09),`${side}Foot`);
+      }
+      // Optional GYLPH race extension chains. The 22-bone core remains intact.
+      if(preset==='gylphAngel'||preset==='gylphDraconic'){
+        for(const side of ['Left','Right']){
+          const sign=side==='Left'?-1:1;
+          const wing=`${side}WingRoot`;
+          make(wing,V(c.x+sign*w*.19,y0+h*.755,zb-d*.035),'UpperChest');
+          make(`${side}WingMid`,V(c.x+sign*w*.40,y0+h*.79,zb-d*.11),wing);
+          make(`${side}WingTip`,V(c.x+sign*w*.61,y0+h*.83,zb-d*.19),`${side}WingMid`);
+        }
+      }
+      if(preset==='gylphSnakefolk'||preset==='gylphDraconic'){
+        const count=preset==='gylphSnakefolk'?8:5;
+        make('TailRoot',V(c.x,y0+h*.40,c.z),'Hips');
+        let parent='TailRoot';
+        for(let i=1;i<=count;i++){
+          const t=i/count;
+          const name=`Tail_${String(i).padStart(2,'0')}`;
+          const point=preset==='gylphSnakefolk'
+            ? V(c.x,y0+h*(.37-.27*t),c.z-d*.72*t)
+            : V(c.x,y0+h*(.405-.20*t),zb-d*.28*t);
+          make(name,point,parent);
+          parent=name;
+        }
+      }
+    }else if(preset==='simple'){
       make('Spine',V(c.x,y0+h*.48,c.z),'Root');make('Chest',V(c.x,y0+h*.72,c.z),'Spine');make('Neck',V(c.x,y0+h*.84,c.z),'Chest');make('Head',V(c.x,y0+h*.94,c.z),'Neck');
     }else if(preset==='serpent'){
       const longAxis=w>=d?'x':'z',length=Math.max(w,d),at=t=>longAxis==='x'?V(c.x+t*length*.48,c.y,c.z):V(c.x,c.y,c.z+t*length*.48);
@@ -164,9 +208,61 @@ export class RigStudio {
   createGuidedChainFromStroke(screenPoints,chain,plane){if(screenPoints.length<2)throw new Error('The body trace is too short. Draw one continuous line along the selected body part.');const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster(),hits=[],box=this.localBounds(this.model),center=box.getCenter(new THREE.Vector3()),reference=plane==='perspective'?null:this.guidedReferencePlane(plane,center);const meshes=this.guidedTargetObjects();const samples=Math.max(18,Math.min(64,screenPoints.length*2));for(let i=0;i<samples;i++){const t=i/(samples-1),ix=t*(screenPoints.length-1),lo=Math.floor(ix),hi=Math.min(screenPoints.length-1,lo+1),sp=lerpPoint(new THREE.Vector3(screenPoints[lo].x,screenPoints[lo].y,0),new THREE.Vector3(screenPoints[hi].x,screenPoints[hi].y,0),ix-lo),ndc=new THREE.Vector2((sp.x-rect.left)/rect.width*2-1,1-(sp.y-rect.top)/rect.height*2);ray.setFromCamera(ndc,this.camera);const hit=ray.intersectObjects(meshes,true).find(h=>h.object.isMesh&&h.object.visible);if(hit){const projected=reference?ray.ray.intersectPlane(reference,new THREE.Vector3()):null,local=this.model.worldToLocal((projected||hit.point).clone());if(plane==='front')local.z=center.z;else if(plane==='side')local.x=center.x;if(!hits.length||local.distanceTo(hits[hits.length-1])>.003)hits.push(local);}}if(hits.length<4)throw new Error('I could not follow that trace on the model. Zoom closer, expose the body part and trace directly over it.');const ids=GUIDED_CHAINS[chain].ids;this.snapshotGuided();for(let i=0;i<ids.length;i++){const id=ids[i],point=this.polylineAt(hits,i/(ids.length-1)),old=this.guidedLandmarks.get(id)||center.clone(),next=old.clone();if(plane==='front'){next.x=point.x;next.y=point.y;if(!this.guidedPlaneFlags.get(id)?.has('side'))next.z=center.z;}else if(plane==='side'){next.y=point.y;next.z=point.z;if(!this.guidedPlaneFlags.get(id)?.has('front')&&!this.guidedLandmarks.has(id))next.x=center.x;}else next.copy(point);this.guidedLandmarks.set(id,next);const flags=this.guidedPlaneFlags.get(id)||new Set();flags.add(plane);this.guidedPlaneFlags.set(id,flags);}this.saveGuidedData();this.refreshGuidedMarkers();return ids.length;}
   mirrorGuidedLandmarks(){if(!this.model)throw new Error('Select a character first.');const box=this.localBounds(this.model),cx=box.getCenter(new THREE.Vector3()).x;const pairs=[['leftShoulder','rightShoulder'],['leftElbow','rightElbow'],['leftWrist','rightWrist'],['leftPalm','rightPalm'],['leftHip','rightHip'],['leftKnee','rightKnee'],['leftAnkle','rightAnkle'],['leftToe','rightToe']];this.snapshotGuided();let made=0;for(const [a,b] of pairs){const p=this.guidedLandmarks.get(a);if(p){const q=p.clone();q.x=2*cx-p.x;this.guidedLandmarks.set(b,q);this.guidedPlaneFlags.set(b,new Set(this.guidedPlaneFlags.get(a)||['front']));made++;}}this.saveGuidedData();this.refreshGuidedMarkers();this.say(`Mirrored ${made} left-side landmarks across the model centreline. You can still place right-side corrections individually.`);return made;}
   setBoneModelLocalPosition(name,point){const bone=this.boneByName.get(name);if(!bone)return false;this.model.updateWorldMatrix(true,true);const world=this.model.localToWorld(point.clone());bone.parent.updateWorldMatrix(true,false);bone.position.copy(bone.parent.worldToLocal(world));return true;}
-  buildFromGuided({mirror=true}={}){if(!this.model)throw new Error('Select a character model first.');if(this.bound)throw new Error('Reset the rig before rebuilding its skeleton.');const progress=this.guidedProgress();if(progress.missing.length)throw new Error(`Guided rig is missing ${progress.missing.length} required landmarks. Place or trace: ${progress.missing.slice(0,5).map(id=>GUIDED_LANDMARKS.find(x=>x.id===id)?.label||id).join(', ')}${progress.missing.length>5?'…':''}.`);this.create('human');const get=id=>this.guidedLandmarks.get(id)?.clone();const box=this.localBounds(this.model),cx=box.getCenter(new THREE.Vector3()).x;const assign=(id,bone)=>{const p=get(id);if(p)this.setBoneModelLocalPosition(bone,p);};assign('root','Root');assign('hips','Hips');assign('spine','Spine');assign('chest','Chest');assign('neck','Neck');assign('head','Head');const sides=['Left','Right'];for(const side of sides){const low=side.toLowerCase();let shoulder=get(`${low}Shoulder`),elbow=get(`${low}Elbow`),wrist=get(`${low}Wrist`),palm=get(`${low}Palm`),hip=get(`${low}Hip`),knee=get(`${low}Knee`),ankle=get(`${low}Ankle`),toe=get(`${low}Toe`);if(side==='Right'&&mirror){const reflect=p=>{if(!p)return null;const q=p.clone();q.x=2*cx-q.x;return q;};shoulder=shoulder||reflect(get('leftShoulder'));elbow=elbow||reflect(get('leftElbow'));wrist=wrist||reflect(get('leftWrist'));palm=palm||reflect(get('leftPalm'));hip=hip||reflect(get('leftHip'));knee=knee||reflect(get('leftKnee'));ankle=ankle||reflect(get('leftAnkle'));toe=toe||reflect(get('leftToe'));}if(shoulder)this.setBoneModelLocalPosition(`${side}Shoulder`,shoulder);if(elbow)this.setBoneModelLocalPosition(`${side}UpperArm`,elbow);if(wrist)this.setBoneModelLocalPosition(`${side}Forearm`,wrist);if(wrist&&palm)this.setBoneModelLocalPosition(`${side}Hand`,wrist.clone().lerp(palm,.55));if(palm)this.setBoneModelLocalPosition(`${side}Palm`,palm);if(hip)this.setBoneModelLocalPosition(`${side}Hip`,hip);if(hip&&knee)this.setBoneModelLocalPosition(`${side}Thigh`,hip.clone().lerp(knee,.5));if(knee)this.setBoneModelLocalPosition(`${side}Knee`,knee);if(knee&&ankle)this.setBoneModelLocalPosition(`${side}Shin`,knee.clone().lerp(ankle,.5));if(ankle)this.setBoneModelLocalPosition(`${side}Foot`,ankle);if(toe)this.setBoneModelLocalPosition(`${side}Toe`,toe);}this.captureRestPose();this.model.userData.modelMakerGuidedBuild=true;this.model.updateWorldMatrix(true,true);this.indexBones();this.createVisuals();this.refreshBoneList();this.say(`Guided humanoid skeleton built with ${this.bones.length} bones. Inspect front and side views, then select the entire skeleton or correct individual joints before binding.`);return this.bones.length;}
+  buildFromGuided({mirror=true,preset='human'}={}){
+    if(!this.model)throw new Error('Select a character model first.');
+    if(this.bound)throw new Error('Reset the rig before rebuilding its skeleton.');
+    const progress=this.guidedProgress();
+    if(progress.missing.length)throw new Error(`Guided rig is missing ${progress.missing.length} required landmarks. Place or trace: ${progress.missing.slice(0,5).map(id=>GUIDED_LANDMARKS.find(x=>x.id===id)?.label||id).join(', ')}${progress.missing.length>5?'…':''}.`);
+    if(!['human','gylphBlock','gylphDwarf','gylphAngel','gylphSnakefolk','gylphDraconic'].includes(preset))throw new Error('Choose Detailed Humanoid or a supported GYLPH race rig.');
+    this.create(preset);
+    const get=id=>this.guidedLandmarks.get(id)?.clone();
+    const box=this.localBounds(this.model),cx=box.getCenter(new THREE.Vector3()).x;
+    const assign=(id,bone)=>{const p=get(id);if(p)this.setBoneModelLocalPosition(bone,p);};
+    const reflected=(id)=>{
+      const p=get(id);if(!p)return null;
+      const q=p.clone();q.x=2*cx-q.x;return q;
+    };
+    assign('root','Root');assign('hips','Hips');assign('spine','Spine');assign('chest','Chest');assign('neck','Neck');assign('head','Head');
+    for(const side of ['Left','Right']){
+      const low=side.toLowerCase();
+      const sidePoint=(part)=>{
+        const id=`${low}${part}`;
+        const direct=get(id);
+        if(direct)return direct;
+        return side==='Right'&&mirror?reflected(`left${part}`):null;
+      };
+      const shoulder=sidePoint('Shoulder'),elbow=sidePoint('Elbow'),wrist=sidePoint('Wrist'),palm=sidePoint('Palm');
+      const hip=sidePoint('Hip'),knee=sidePoint('Knee'),ankle=sidePoint('Ankle'),toe=sidePoint('Toe');
+      if(preset.startsWith('gylph')){
+        if(shoulder)this.setBoneModelLocalPosition(`${side}Shoulder`,shoulder);
+        if(elbow)this.setBoneModelLocalPosition(`${side}UpperArm`,elbow);
+        if(wrist)this.setBoneModelLocalPosition(`${side}LowerArm`,wrist);
+        if(palm)this.setBoneModelLocalPosition(`${side}Hand`,palm);
+        if(hip)this.setBoneModelLocalPosition(`${side}UpperLeg`,hip);
+        if(knee)this.setBoneModelLocalPosition(`${side}LowerLeg`,knee);
+        if(ankle)this.setBoneModelLocalPosition(`${side}Foot`,ankle);
+        if(toe)this.setBoneModelLocalPosition(`${side}Toes`,toe);
+      }else{
+        if(shoulder)this.setBoneModelLocalPosition(`${side}Shoulder`,shoulder);
+        if(elbow)this.setBoneModelLocalPosition(`${side}UpperArm`,elbow);
+        if(wrist)this.setBoneModelLocalPosition(`${side}Forearm`,wrist);
+        if(wrist&&palm)this.setBoneModelLocalPosition(`${side}Hand`,wrist.clone().lerp(palm,.55));
+        if(palm)this.setBoneModelLocalPosition(`${side}Palm`,palm);
+        if(hip)this.setBoneModelLocalPosition(`${side}Hip`,hip);
+        if(hip&&knee)this.setBoneModelLocalPosition(`${side}Thigh`,hip.clone().lerp(knee,.5));
+        if(knee)this.setBoneModelLocalPosition(`${side}Knee`,knee);
+        if(knee&&ankle)this.setBoneModelLocalPosition(`${side}Shin`,knee.clone().lerp(ankle,.5));
+        if(ankle)this.setBoneModelLocalPosition(`${side}Foot`,ankle);
+        if(toe)this.setBoneModelLocalPosition(`${side}Toe`,toe);
+      }
+    }
+    this.captureRestPose();this.model.userData.modelMakerGuidedBuild=true;this.model.userData.modelMakerRigPreset=preset;
+    this.model.updateWorldMatrix(true,true);this.indexBones();this.createVisuals();this.refreshBoneList();
+    this.say(`Guided ${preset==='human'?'detailed Humanoid':preset.replace('gylph','GYLPH ')} skeleton built with ${this.bones.length} bones. Inspect front and side views, then select the entire skeleton or correct individual joints before binding.`);
+    return this.bones.length;
+  }
   selectWholeSkeleton(){const root=this.boneByName.get('Root')||this.bones.find(b=>!b.parent?.isBone);if(!root)throw new Error('Create or build a skeleton first.');this.selectBone(root);this.transform?.setMode('translate');this.say(this.bound?'Whole skeleton selected. Moving Root now moves the complete skinned character.':'Whole skeleton selected. Move Root to reposition every bone together before binding.');return root;}
-  centerSkeletonRoot(){if(!this.model)throw new Error('Select a character first.');if(this.bound)throw new Error('Centre rig root is a pre-bind alignment tool. After binding, use Select entire skeleton and move Root with the gizmo.');const root=this.boneByName.get('Root');if(!root)throw new Error('Create a skeleton first.');const box=this.localBounds(this.model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());root.position.set(center.x,box.min.y+size.y*.035,center.z);this.model.updateWorldMatrix(true,true);if(this.bound)this.skeleton?.update();this.updateVisuals();this.selectBone(root);this.say('Root moved to the model centre near the feet. All descendant bones moved with it.');return root;}
+  centerSkeletonRoot(){if(!this.model)throw new Error('Select a character first.');if(this.bound)throw new Error('Centre rig root is a pre-bind alignment tool. After binding, use Select entire skeleton and move Root with the gizmo.');const root=this.boneByName.get('Root')||this.boneByName.get('Hips')||this.bones.find(b=>!b.parent?.isBone);if(!root)throw new Error('Create a skeleton first.');const box=this.localBounds(this.model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());root.position.set(center.x,box.min.y+size.y*.035,center.z);this.model.updateWorldMatrix(true,true);if(this.bound)this.skeleton?.update();this.updateVisuals();this.selectBone(root);this.say('Root moved to the model centre near the feet. All descendant bones moved with it.');return root;}
   addBone(name,modelLocalPosition,parentName){
     const bone=new THREE.Bone();bone.name=name;
     const parent=parentName?this.boneByName.get(parentName):null;

@@ -32,3 +32,16 @@
 ## Scope and verification
 
 Guided placements are surface-raycast geometry guides, not semantic AI or volumetric anatomy detection. Front and side passes together improve 3D placement but must still be inspected. JavaScript syntax, UI element references, and archive integrity were checked. A live browser/Android runtime test was not available in this build session.
+
+
+## GYLPH stylised character authoring update
+- Added a **GYLPH Block Humanoid** preset with a neutral Root control and the 22 core bone names used by the approved GYLPH v6 character skeleton.
+- Added preview clips for Jump, Fall, Landing, Slash, Dash, Hit and Cast alongside Idle, Walk and Wave.
+- Generated preview clips are registered with the selected character so the existing GLB exporter can include them.
+- Bumped the service-worker cache to v6.
+- These are authoring/blockout tools; final race meshes, face assets, clothing models and production combat animation still require separate asset work.
+
+- Added guided GYLPH race skeleton targets for Dwarf, Angel, Snakefolk and Draconic, with matching wing/tail extension chains.
+- Added an original low-poly GYLPH block character starter in the Create panel.
+- Changed preview playback so Idle/Walk/Sprint loop while Wave, Jump, Fall, Landing and combat actions play once.
+- Added Model Maker GitHub Actions checks for module syntax and key new feature hooks.
