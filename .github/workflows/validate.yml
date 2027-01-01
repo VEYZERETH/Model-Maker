@@ -39,6 +39,15 @@ jobs:
           const rig = readFileSync('rig.js', 'utf8');
           const required = [
             'guidedRigTarget',
+            'data-kit="gylphBlock"',
+            'data-open-panel="animation"',
+            'data-panel="animation"',
+            'id="animationPlayhead"',
+            'id="addAnimationKeyBtn"',
+            'data-pose="Sprint"',
+            'data-fx-preset="beamAttack"',
+            'data-fx-preset="energyOrb"',
+            'data-fx-preset="novaExplosion"',
             'value="gylphDwarf"',
             'value="gylphAngel"',
             'value="gylphSnakefolk"',
@@ -73,6 +82,12 @@ jobs:
           }
           if (!app.includes('rigPreferredPreset')) throw new Error('Starter models do not advertise their recommended rig.');
           if (!app.includes("$('#rigPreset').value=obj.userData.rigPreferredPreset")) throw new Error('Starter creation does not select the compatible rig preset.');
+          if (!app.includes('function createKitFromButton(name)') || !app.includes('document.addEventListener(\'click\',event=>')) {
+            throw new Error('GYLPH Block creation click handler is missing.');
+          }
+          if (!app.includes('function buildAnimationDraftClip()') || !app.includes('function scrubAnimationDraft(time)')) {
+            throw new Error('Animation timeline and keyframe editor are missing.');
+          }
           if (!app.includes('function makeFxPreset(kind)')) {
             throw new Error('Animated FX asset builder was not found.');
           }
