@@ -38,8 +38,8 @@ jobs:
           const html = readFileSync('index.html', 'utf8');
           const app = readFileSync('app.js', 'utf8');
           const rig = readFileSync('rig.js', 'utf8');
-          if (/(?<!\\$)\\$\\(['\"][^'\"]+['\"]\\)\\.forEach/.test(app)) {
-            throw new Error('Use the all-elements selector ($) before calling forEach; a single-element selector ($) stops app initialization.');
+          if (/(?<!\$)\$\(['"][^'"]+['"]\)\.forEach/.test(app)) {
+            throw new Error('Use the all-elements selector ($$) before calling forEach; a single-element selector ($) stops app initialization.');
           }
           const sw = readFileSync('sw.js', 'utf8');
           const required = [
