@@ -257,7 +257,7 @@ function updateBoneLabelPosition(){
 function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
 function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
 function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;if(rig.model!==selected){rig.setModel(selected);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}
-  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();}
+  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();if(selected?.userData?.modelMakerAnimationDraft?.keys?.length>=2){try{buildAnimationDraftClip({quiet:true});}catch(error){console.warn('Could not rebuild saved animation draft:',error);}}}
 function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.guidedPlacementMode?'Place landmark':rig.guidedTracing?'Body trace':rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
 function boneAnatomyInfo(name){
@@ -562,7 +562,7 @@ function addAnimationKeyframe(){
   selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();
   toast(existing>=0?'Keyframe updated.':'Keyframe added.');
 }
-function buildAnimationDraftClip(){
+function buildAnimationDraftClip({quiet=false}={}){
   const draft=getAnimationDraft(),keys=[...draft.keys].sort((a,b)=>a.time-b.time);
   if(keys.length<2)throw new Error('Add at least two keyframes at different times first.');
   const duration=Math.max(Number(draft.duration)||2,keys[keys.length-1].time,.1);
@@ -580,7 +580,7 @@ function buildAnimationDraftClip(){
   importedClips.set(selected,[...existing.filter(item=>item.name!==clipName),clip]);
   refreshImportedAnimations();$('#importedAnimation').value=String((importedClips.get(selected)||[]).findIndex(item=>item.name===clipName));
   draft.name=clipName;draft.duration=duration;selected.userData.modelMakerAnimationDraft=draft;
-  pushHistory();queueAutosave();toast(`${clipName} saved with ${keys.length} keyframes. Export GLB to keep it.`);
+  pushHistory();queueAutosave();if(!quiet)toast(`${clipName} saved with ${keys.length} keyframes. Export GLB to keep it.`);
   return clip;
 }
 function playAnimationDraft(){
@@ -706,7 +706,7 @@ $('#animationPlayhead').oninput=e=>{const time=Number(e.target.value)||0;scrubAn
 $('#applyFxPaletteBtn').onclick=()=>applyFxColour($('#fxPrimaryColor').value);
 $('#applyFxAccentBtn').onclick=()=>applyFxColour($('#fxAccentColor').value);
 
-$('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
+$('#stopAnimationBtn').onclick=()=>{stopAnimation(true);const keys=selected?.userData?.modelMakerAnimationDraft?.keys||[];if(keys.length){const first=[...keys].sort((a,b)=>a.time-b.time)[0];selected.position.fromArray(first.position);selected.quaternion.fromArray(first.quaternion);selected.scale.fromArray(first.scale);selected.updateMatrixWorld(true);updateTransformFields();}toast('Animation stopped and the first saved pose restored.');};
 $('#playImportedAnimationBtn').onclick=()=>{const clips=selected?(importedClips.get(selected)||[]):[],clip=clips[Number($('#importedAnimation').value)];if(!clip)return toast('Choose an animation clip first.');playAnimationClip(clip.userData?.modelMakerWorldRoot?world:selected,clip);};
 
 function applyFxColour(color){
