@@ -90,7 +90,7 @@ jobs:
           if (!app.includes('function createKitFromButton(name)') || !app.includes('document.addEventListener(\'click\',event=>')) {
             throw new Error('GYLPH Block creation click handler is missing.');
           }
-          if (!app.includes('function buildAnimationDraftClip()') || !app.includes('function scrubAnimationDraft(time)')) {
+          if (!app.includes('function buildAnimationDraftClip(') || !app.includes('function scrubAnimationDraft(time)')) {
             throw new Error('Animation timeline and keyframe editor are missing.');
           }
           const rigStart = html.indexOf('data-panel="rig"');
