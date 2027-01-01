@@ -8,6 +8,7 @@ on:
       - feature/classic-block-characters-animation-workspace
       - feature/fbx-blender-animation-interchange
       - feature/r15-modular-character-workshop
+      - feature/r15-joint-and-proportion-refinement
   pull_request:
     branches:
       - main
@@ -122,7 +123,7 @@ jobs:
           if (!html.slice(animationStart, materialStart).includes('data-pose="Sprint"') || !html.slice(animationStart, materialStart).includes('data-fx-preset="beamAttack"')) {
             throw new Error('Animation panel is missing motion or FX presets.');
           }
-          if (!sw.includes("model-maker-studio-v11")) {
+          if (!sw.includes("model-maker-studio-v12")) {
             throw new Error('Service worker cache was not bumped for installed phone users.');
           }
           if (!app.includes("import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';") || !app.includes("ext==='fbx'")) {
