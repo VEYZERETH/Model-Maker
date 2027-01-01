@@ -78,14 +78,14 @@ function fingerChain(hand, side, finger, start, length, mat, thumb=false) {
   let parent=hand;
   const bones=[];
   for(let i=1;i<=3;i++){
-    const t=(i-1)/3;
-    const pos=thumb
-      ? [start[0]+sign*(.055*t),start[1]-.035*t,start[2]+.045*t]
-      : [start[0],start[1]-length*t,start[2]+.015*t];
+    // Use incremental offsets so each finger joint remains connected to the previous joint.
+    const pos=i===1
+      ? [...start]
+      : thumb ? [sign*.018,-.024,.014] : [0,-length/3,.012];
     const name=`${side}_${finger}_${i}`;
     const bone=makeBone(parent,name,pos);
     bones.push(bone);
-    const segmentLength=thumb? .065 : length/3+.018;
+    const segmentLength=thumb ? .066 : length/3+.018;
     addRounded(bone,name+'_Segment',[thumb?.075:.064,segmentLength,.072],[0,-segmentLength*.43,0],mat,'hand',.024,thumb?[0,0,sign*.25]:[0,0,sign*.04]);
     parent=bone;
   }
@@ -101,6 +101,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
     if(palette[key]) m[key]=material(palette[key],armour && (key==='plate'||key==='gold')?.42:.035,armour?.44:.68);
   }
   const model=new THREE.Group();
+  model.scale.y=1.06;
   model.name=armour?'GYLPH Vanguard · R15 Block':female?'GYLPH Human Female · R15':'GYLPH Human Male · R15';
   model.userData.modelMakerObject=true;
   model.userData.gylphBlockStarter=true;
@@ -108,6 +109,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
   model.userData.modelMakerRigidRig=true;
   model.userData.modelMakerCharacterVersion=3;
   model.userData.modelMakerRigPreset='gylphBlock';
+  model.userData.rigPreferredPreset='gylphBlock';
   model.userData.modelMakerBodyStyle='r15-modular';
   model.userData.modelMakerCharacterStyle=style;
   model.userData.modelMakerOutfit=outfit;
@@ -185,7 +187,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
     const hand=makeBone(lowerArm,side+'Hand',[0,-.255,0],'arms');
 
     addRounded(shoulder,side+'_Shoulder_Cap',[.29,.235,.32],[0,0,0],armour?m.plate:m.shirt,'arm',.045);
-    addRounded(upperArm,side+'_UpperArm',[.245,.36,.30],[sign*.005,-.14,0],m.shirt,'arm',.035);
+    addRounded(upperArm,side+'_UpperArm',[.245,.40,.30],[sign*.005,-.13,0],m.shirt,'arm',.035);
     addSphere(upperArm,side+'_Elbow_Joint',[.135,.13,.14],[sign*.02,-.295,0],m.skin,'arm');
     addRounded(lowerArm,side+'_LowerArm',[.225,.35,.28],[0,-.135,0],armour?m.shirt:m.skin,'arm',.035);
     addRounded(lowerArm,side+'_Wrist_Cuff',[.232,.065,.29],[0,-.255,0],armour?m.gold:m.trim,'trim',.018);
@@ -205,7 +207,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
     addSphere(upperLeg,side+'_Knee_Joint',[.135,.12,.14],[0,-.36,0],m.pants,'leg');
     addRounded(lowerLeg,side+'_LowerLeg',[.27,.405,.30],[0,-.18,0],m.pants,'leg',.035);
     addRounded(lowerLeg,side+'_Ankle_Cuff',[.275,.055,.31],[0,-.345,0],armour?m.plate:m.trim,'trim',.015);
-    addRounded(foot,side+'_Foot',[.325,.145,.43],[0,-.055,.075],m.boots,'foot',.04);
+    addRounded(foot,side+'_Foot',[.325,.18,.43],[0,-.11,.075],m.boots,'foot',.04);
     addRounded(toes,side+'_Toe_Cap',[.29,.075,.20],[0,-.015,.055],armour?m.plate:m.boots,'foot',.025);
   }
 

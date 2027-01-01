@@ -9,6 +9,7 @@ import {OBJExporter} from 'three/addons/exporters/OBJExporter.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {STLLoader} from 'three/addons/loaders/STLLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {buildR15Character,createCharacterPart,updateR15CharacterShape} from './character-workbench.js';
 import {RigStudio} from './rig.js';
 import {generateTrellis2} from './trellis.js';
 import {scanAnatomy} from './anatomy.js';
@@ -88,155 +89,14 @@ function buildMannequin(){const g=new THREE.Group();g.name='Practice Mannequin';
     part(new CapsuleGeometry(.09,.42,6,12),cloth,[s*.13,.72,0]);part(new CapsuleGeometry(.075,.38,6,12),dark,[s*.13,.32,0]);part(new BoxGeometry(.18,.1,.32),dark,[s*.13,.07,.07]);}
   return g;}
 function buildClassicBlockHuman(style='male',outfit='casual'){
-  const female=style==='female',armour=outfit==='armour';
-  const g=new THREE.Group();
-  g.name=armour?'GYLPH Vanguard · Armoured Human':female?'GYLPH Classic Human · Female':'GYLPH Classic Human · Male';
-  const palette=armour?{
-    skin:'#b9825d',hair:'#e5e8ed',shirt:'#172741',pants:'#17243a',boots:'#202734',
-    plate:'#d7dfe8',plateShade:'#8494a7',gold:'#d2a14c',face:'#101820',eye:'#f3f1e9',cloth:'#203653'
-  }:female?{
-    skin:'#d9a17f',hair:'#30211d',shirt:'#b78aa5',pants:'#373847',boots:'#292d39',
-    plate:'#d7b6ca',plateShade:'#916e88',gold:'#d0a96b',face:'#251b20',eye:'#f7f1ed',cloth:'#8b6b83'
-  }:{
-    skin:'#bd8866',hair:'#38271f',shirt:'#c2cbd4',pants:'#4b5662',boots:'#2a3038',
-    plate:'#d7dfe8',plateShade:'#8594a4',gold:'#c99a45',face:'#17191c',eye:'#f6f2eb',cloth:'#8997a7'
-  };
-  const mats=new Map();
-  const getMat=(color)=>{
-    if(!mats.has(color))mats.set(color,new THREE.MeshStandardMaterial({
-      color,roughness:armour?.38:.67,
-      metalness:armour&&[palette.plate,palette.plateShade,palette.gold].includes(color)?.42:.035
-    }));
-    return mats.get(color);
-  };
-  const add=(name,geometry,color,pos,rot=[0,0,0],scale=[1,1,1])=>{
-    const m=new THREE.Mesh(geometry,getMat(color));
-    m.name=name;m.position.set(pos[0],pos[1],pos[2]);m.rotation.set(rot[0],rot[1],rot[2]);m.scale.set(...scale);
-    m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
-  };
-  const soft=(name,size,pos,color,bevel=.045,segments=4,rot=[0,0,0])=>
-    add(name,new RoundedBoxGeometry(size[0],size[1],size[2],segments,bevel),color,pos,rot);
-  const sphere=(name,size,pos,color,segments=16)=>
-    add(name,new THREE.SphereGeometry(1,segments,12),color,pos,[0,0,0],size);
-  const tube=(name,points,radius,color)=>
-    add(name,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),20,radius,8,false),color,[0,0,0]);
-
-  // R6-inspired silhouette: large head, broad connected torso, straight limbs and block feet.
-  const torsoW=female?.68:.75,hipW=female?.60:.59,armW=female?.235:.25,legW=female?.265:.29;
-  soft('Pelvis',[hipW,.24,.36],[0,1.00,0],palette.pants,.045);
-  soft('Waistband',[hipW+.025,.07,.375],[0,1.105,0],armour?palette.gold:palette.cloth,.018);
-  soft('Torso_Shirt',[torsoW,.62,.405],[0,1.43,0],palette.shirt,.055,5);
-  soft('Upper_Chest_Shirt',[torsoW*.99,.22,.416],[0,1.60,.002],palette.shirt,.045,5);
-  soft('Neck',[.19,.16,.19],[0,1.80,0],palette.skin,.035);
-
-  if(female&&!armour){
-    // Subtle fitted chest and narrower waist, keeping the classic block-avatar aesthetic.
-    sphere('Chest_Form_Left',[.17,.13,.075],[-.16,1.51,.185],palette.shirt,18);
-    sphere('Chest_Form_Right',[.17,.13,.075],[.16,1.51,.185],palette.shirt,18);
-    soft('Waist_Fit',[.60,.15,.365],[0,1.25,.012],palette.shirt,.045,5);
-  }
-
-  for(const side of [-1,1]){
-    const tag=side<0?'Left':'Right',x=side*(female?.155:.15);
-    soft(tag+'_UpperLeg',[legW,.43,.32],[x,.79,0],palette.pants,.04);
-    soft(tag+'_Knee_Seam',[legW*.98,.035,.325],[x,.565,.002],palette.cloth,.012);
-    soft(tag+'_LowerLeg',[legW*.97,.43,.31],[x,.345,0],palette.pants,.04);
-    soft(tag+'_Sock_Cuff',[legW*.99,.065,.325],[x,.17,.006],armour?palette.plateShade:palette.cloth,.018);
-    soft(tag+'_Foot',[.33,.17,.46],[x,.085,.075],palette.boots,.05);
-    soft(tag+'_Toe_Cap',[.30,.07,.22],[x,.08,.245],armour?palette.plate:palette.boots,.03);
-
-    const shoulderX=side*(torsoW*.5+.105);
-    soft(tag+'_Shoulder',[armW*1.22,.23,.34],[shoulderX,1.61,0],armour?palette.plateShade:palette.shirt,.045);
-    soft(tag+'_UpperArm',[armW,.39,.31],[shoulderX,1.30,0],palette.shirt,.04);
-    soft(tag+'_Elbow_Seam',[armW*1.01,.035,.315],[shoulderX,.99,0],palette.cloth,.012);
-    soft(tag+'_LowerArm',[armW*.97,.37,.30],[shoulderX,.80,0],armour?palette.shirt:palette.skin,.04);
-    soft(tag+'_Wrist_Cuff',[armW*1.08,.075,.315],[shoulderX,.605,0],armour?palette.gold:palette.cloth,.018);
-
-    // Open C-grip block hand: palm, curved thumb, and three short finger links.
-    soft(tag+'_Hand_Palm',[.235,.205,.255],[shoulderX,.475,.015],palette.skin,.055);
-    soft(tag+'_Thumb_Base',[.105,.135,.11],[shoulderX-side*.105,.49,.09],palette.skin,.035,4,[0,0,side*.24]);
-    soft(tag+'_Thumb_Tip',[.085,.105,.095],[shoulderX-side*.135,.43,.10],palette.skin,.032,4,[0,0,side*.48]);
-    for(let finger=0;finger<3;finger++){
-      const fy=.55-finger*.055,fx=shoulderX+side*(.105+finger*.006);
-      soft(tag+'_Finger_'+(finger+1)+'_Base',[.075,.105,.085],[fx,fy,.105],palette.skin,.028,4,[0,0,side*.08]);
-      soft(tag+'_Finger_'+(finger+1)+'_Curl',[.075,.085,.085],[fx-side*.025,fy-.07,.11],palette.skin,.026,4,[0,0,side*.48]);
-    }
-  }
-
-  // Oversized rounded head with readable eyes, brows, nose and a curved smile.
-  soft('Head',[.56,.56,.49],[0,2.075,0],palette.skin,.105,6);
-  sphere('Ear_Left',[.065,.105,.07],[-.285,2.065,0],palette.skin,14);
-  sphere('Ear_Right',[.065,.105,.07],[.285,2.065,0],palette.skin,14);
-  soft('Nose',[.065,.085,.055],[0,2.015,.267],palette.skin,.022,4);
-  for(const side of [-1,1]){
-    sphere(side<0?'Eye_White_Left':'Eye_White_Right',[.057,.051,.022],[side*.112,2.105,.248],palette.eye,16);
-    sphere(side<0?'Eye_Pupil_Left':'Eye_Pupil_Right',[.021,.034,.013],[side*.112,2.103,.269],palette.face,12);
-    soft(side<0?'Brow_Left':'Brow_Right',[.105,.021,.025],[side*.112,2.17,.25],palette.hair,.01,3,[0,0,side*-.055]);
-  }
-  tube('Smile_Mouth',[[-.09,1.97,.247],[-.05,1.949,.26],[0,1.945,.262],[.05,1.949,.26],[.09,1.97,.247]],.009,palette.face);
-
-  // Hair is built as separate sculptable pieces, not a flat cap.
-  sphere('Hair_Cap',[.285,.145,.245],[0,2.345,-.012],palette.hair,18);
-  if(female){
-    sphere('Hair_Back',[.255,.34,.205],[0,2.10,-.16],palette.hair,16);
-    for(const side of [-1,1]){
-      soft(side<0?'Hair_Side_Left':'Hair_Side_Right',[.115,.43,.17],[side*.235,2.08,-.005],palette.hair,.055,5,[0,0,side*-.045]);
-      soft(side<0?'Hair_Front_Left':'Hair_Front_Right',[.17,.13,.07],[side*.10,2.255,.215],palette.hair,.035,4,[0,0,side*-.13]);
-    }
-    soft('Hair_Braid_Base',[.12,.21,.12],[0,1.94,-.255],palette.hair,.045);
-    for(let i=0;i<4;i++)sphere('Hair_Braid_Link_'+(i+1),[.065,.07,.07],[0,1.83-i*.105,-.26],palette.hair,12);
-  }else{
-    soft('Hair_Swept_Front',[.39,.12,.115],[0,2.285,.16],palette.hair,.045,5,[-.16,0,0]);
-    for(let i=0;i<7;i++){
-      const x=(i-3)*.065;
-      soft('Hair_Lock_'+(i+1),[.105,.17+(i%2)*.035,.115],[x,2.345,.075-Math.abs(i-3)*.013],palette.hair,.04,4,[0,0,(i-3)*-.11]);
-    }
-    soft('Hair_Sideburn_Left',[.07,.17,.13],[-.255,2.15,.025],palette.hair,.03);
-    soft('Hair_Sideburn_Right',[.07,.17,.13],[.255,2.15,.025],palette.hair,.03);
-  }
-
-  if(!armour){
-    soft('Collar',[.24,.075,.035],[0,1.755,.208],palette.cloth,.02);
-    soft('Shirt_Hem',[torsoW+.015,.04,.415],[0,1.125,.002],palette.cloth,.014);
-    soft('Belt_Buckle',[.105,.085,.035],[0,1.105,.198],palette.gold,.014);
-    soft('Trouser_Seam',[.018,.49,.012],[0,.76,.165],palette.cloth,.006);
-  }else{
-    soft('Chest_Armour_Base',[.62,.40,.065],[0,1.46,.225],palette.plate,.07,5);
-    soft('Chest_Armour_Centre',[.23,.31,.045],[0,1.48,.272],palette.plateShade,.045,5);
-    soft('Chest_Crest',[.12,.17,.035],[0,1.49,.306],palette.gold,.025);
-    soft('Shoulder_Plate_Left',[.30,.23,.35],[-.46,1.64,0],palette.plate,.065);
-    soft('Shoulder_Plate_Right',[.30,.23,.35],[.46,1.64,0],palette.plate,.065);
-    soft('Arm_Guard_Left',[.255,.22,.34],[-.50,.80,.04],palette.plate,.05);
-    soft('Arm_Guard_Right',[.255,.22,.34],[.50,.80,.04],palette.plate,.05);
-    soft('Belt_Gold',[.61,.10,.395],[0,1.105,.012],palette.gold,.02);
-    soft('Front_Tabard',[.35,.37,.045],[0,.79,.205],palette.cloth,.03);
-    soft('Back_Tabard',[.36,.36,.045],[0,.79,-.205],palette.cloth,.03);
-    soft('Thigh_Plate_Left',[.30,.18,.35],[-.155,.80,.035],palette.plateShade,.04);
-    soft('Thigh_Plate_Right',[.30,.18,.35],[.155,.80,.035],palette.plateShade,.04);
-    soft('Knee_Guard_Left',[.28,.15,.34],[-.155,.56,.12],palette.plate,.04);
-    soft('Knee_Guard_Right',[.28,.15,.34],[.155,.56,.12],palette.plate,.04);
-    soft('Shin_Guard_Left',[.27,.24,.34],[-.155,.34,.06],palette.plateShade,.04);
-    soft('Shin_Guard_Right',[.27,.24,.34],[.155,.34,.06],palette.plateShade,.04);
-    soft('Boot_Trim_Left',[.33,.055,.47],[-.155,.16,.075],palette.gold,.016);
-    soft('Boot_Trim_Right',[.33,.055,.47],[.155,.16,.075],palette.gold,.016);
-    soft('Neck_Guard',[.25,.12,.24],[0,1.77,.005],palette.plateShade,.03);
-    soft('Hair_Ponytail',[.14,.34,.15],[0,2.02,-.25],palette.hair,.055);
-    for(let i=0;i<4;i++)sphere('Ponytail_Bead_'+(i+1),[.055,.045,.052],[0,2.16-i*.08,-.245],palette.gold,10);
-  }
-
-  g.userData.modelMakerObject=true;
-  g.userData.gylphBlockStarter=true;
-  g.userData.gylphCharacterStyle=style;
-  g.userData.gylphOutfit=outfit;
-  g.userData.rigPreferredPreset='gylphBlock';
-  g.userData.modelMakerBodyStyle='classic-r6-block';
-  g.userData.modelMakerCharacterVersion=2;
-  return g;
+  const model=buildR15Character({style,outfit});
+  if(style==='female')updateR15CharacterShape(model,{height:1,build:.94,head:.98,arms:.96,legs:.98});
+  return model;
 }
 function buildGylphBlockCharacter(){return buildClassicBlockHuman('male','casual');}
 function buildGylphBlockFemale(){return buildClassicBlockHuman('female','casual');}
 function buildGylphVanguardArmour(){return buildClassicBlockHuman('male','armour');}
-function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();case'gylphBlock':case'gylphBlockMale':return buildGylphBlockCharacter();case'gylphBlockFemale':return buildGylphBlockFemale();case'gylphVanguard':return buildGylphVanguardArmour();default:return buildCrate();}}
+function buildKit(name){switch(name){case'table':return buildTable();case'chair':return buildChair();case'crate':return buildCrate();case'barrel':return buildBarrel();case'sword':return buildSword();case'mannequin':return buildMannequin();case'gylphBlock':case'gylphBlockMale':return buildGylphBlockCharacter();case'gylphBlockFemale':return buildGylphBlockFemale();case'gylphVanguard':return buildGylphVanguardArmour();case'partHumanHead':case'partWolfHead':case'partHorns':case'partEars':case'partWings':case'partTail':case'partExtraArm':case'partTorso':case'partPelvis':case'partUpperArm':case'partForearm':case'partHand':case'partThigh':case'partShin':case'partFoot':return createCharacterPart(name.replace('part','').replace(/^./,c=>c.toLowerCase()));default:return buildCrate();}}
 
 // The selected-bone callout is a lightweight DOM label projected over the 3D viewport.
 let boneLabelsEnabled=true;
@@ -255,10 +115,28 @@ function updateBoneLabelPosition(){
 }
 
 // --- Selection, transform and scene tree ---
-function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
-function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
-function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;if(rig.model!==selected){rig.setModel(selected);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}
-  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();if(selected?.userData?.modelMakerAnimationDraft?.keys?.length>=2){try{buildAnimationDraftClip({quiet:true});}catch(error){console.warn('Could not rebuild saved animation draft:',error);}}}
+function topLevelOf(object){
+  let node=object;
+  while(node&&node!==world){
+    if(node.userData?.modelMakerAccessoryRoot)return node;
+    if(node.parent===world)return node;
+    node=node.parent;
+  }
+  return null;
+}
+function characterRootOf(object){
+  let node=object;
+  while(node&&node!==world){
+    if(node.userData?.modelMakerCharacter)return node;
+    node=node.parent;
+  }
+  return null;
+}
+function currentCharacter(){
+  return characterRootOf(selected)|| (selected?.userData?.modelMakerCharacter?selected:null);
+}
+function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&(rig.bound||rig.rigidBound))rig.restPose();}
+function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;const rigTarget=characterRootOf(selected)||selected;if(rig.model!==rigTarget){rig.setModel(rigTarget);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=(selected.userData?.modelMakerAccessoryRoot?'Character accessory · ':'')+`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();refreshCharacterShapeFields();if(selected?.userData?.modelMakerAnimationDraft?.keys?.length>=2){try{buildAnimationDraftClip({quiet:true});}catch(error){console.warn('Could not rebuild saved animation draft:',error);}}}
 function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.guidedPlacementMode?'Place landmark':rig.guidedTracing?'Body trace':rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
 function boneAnatomyInfo(name){
@@ -270,6 +148,7 @@ function boneAnatomyInfo(name){
     Hips:['Pelvis centre','Central pelvis joint · connects torso and legs'],
     Spine:['Spine','Lower torso · connects pelvis to chest'],
     Chest:['Chest','Upper torso · shoulder and neck connection'],
+    UpperChest:['Upper chest','Clavicle and shoulder-blade connection'],
     Neck:['Neck','Base of the head'],
     Head:['Head','Head control · centre of the skull']
   };
@@ -284,15 +163,19 @@ function boneAnatomyInfo(name){
   const tail=side?raw.slice(side.length):raw;
   const body={
     Shoulder:['shoulder joint','Shoulder socket · upper arm begins here'],
-    UpperArm:['elbow joint','End of upper arm · elbow bend'],
-    Forearm:['wrist joint','End of forearm · wrist bend'],
-    Hand:['hand base','Hand connection · between wrist and palm'],
+    UpperArm:['upper-arm pivot','Upper arm segment · between shoulder and elbow'],
+    LowerArm:['elbow / forearm pivot','Elbow bend · forearm continues toward the wrist'],
+    Forearm:['forearm / wrist pivot','Forearm segment · wrist connection'],
+    Hand:['wrist / hand base','Hand connection · palm and finger roots'],
     Palm:['palm / finger roots','Palm centre · starting point for the fingers'],
+    UpperLeg:['hip / upper-leg pivot','Hip socket · thigh begins here'],
     Hip:['hip joint','Hip socket · upper leg begins here'],
     Thigh:['thigh marker','Upper leg segment · between hip and knee'],
+    LowerLeg:['knee / shin pivot','Knee bend · lower leg continues toward the ankle'],
     Knee:['knee joint','Knee bend · between thigh and shin'],
     Shin:['lower-leg marker','Shin segment · between knee and ankle'],
     Foot:['ankle / foot joint','Foot connection · lower leg meets foot'],
+    Toes:['toe joint','Toe base · front of the foot'],
     Toe:['toe joint','Front of the foot · toe direction']
   };
   if(body[tail])return {title:`${sideWord}${body[tail][0]}`,detail:body[tail][1]};
@@ -306,7 +189,26 @@ function updateBoneFields(b){
   const info=boneAnatomyInfo(b.name);$('#boneNameTitle').textContent=info.title;$('#boneNameDetail').textContent=info.detail;$('#boneNameCode').textContent=`Rig bone: ${b.name}`;
   tag.classList.toggle('hidden',!boneLabelsEnabled);updateViewportMode();
 }
-function refreshSceneTree(){const tree=$('#sceneTree');tree.replaceChildren();if(!world.children.length){tree.innerHTML='<span class="small-muted">No objects yet.</span>';return;}for(const obj of world.children.filter(o=>!o.userData.rigBone)){const b=document.createElement('button');b.textContent=(obj===selected?'◆ ':'◇ ')+(obj.name||'Object');b.classList.toggle('selected',obj===selected);b.onclick=()=>selectObject(obj);tree.appendChild(b);}}
+function refreshSceneTree(){
+  const tree=$('#sceneTree');tree.replaceChildren();
+  const add=(obj,depth=0)=>{
+    if(obj.userData?.rigBone||obj.userData?.rigMarker)return;
+    if(depth===0||obj.userData?.modelMakerAccessoryRoot){
+      const button=document.createElement('button');
+      button.style.paddingLeft=(9+depth*13)+'px';
+      button.textContent=(obj===selected?'◆ ':'◇ ')+(depth?'↳ ':'')+(obj.name||'Object');
+      button.classList.toggle('selected',obj===selected);
+      button.onclick=()=>selectObject(obj);
+      tree.appendChild(button);
+    }
+    if(obj.userData?.modelMakerCharacter){
+      obj.traverse(child=>{if(child!==obj&&child.userData?.modelMakerAccessoryRoot)add(child,1);});
+    }
+  };
+  const roots=world.children.filter(o=>!o.userData.rigBone);
+  if(!roots.length){tree.innerHTML='<span class="small-muted">No objects yet.</span>';return;}
+  for(const obj of roots)add(obj,0);
+}
 transform.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value;if(!e.value){updateTransformFields();pushHistory();queueAutosave();}});
 transform.addEventListener('change',()=>{rig.updateVisuals();if(rig.selectedBone)updateBoneFields(rig.selectedBone);else updateTransformFields();});
 $$('#transformModes button').forEach(b=>b.onclick=()=>{$$('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));transformMode=b.dataset.mode;transform.setMode(transformMode);});
@@ -387,7 +289,103 @@ $('#cameraMenuBtn').onclick=()=>$('#cameraMenu').classList.toggle('hidden');
 let currentCameraView='perspective';
 function setCameraView(view){const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));currentCameraView=view;switch(view){case'front':camera.position.set(c.x,c.y,c.z+distance);rig.setGuidedPlane('front');break;case'side':camera.position.set(c.x+distance,c.y,c.z);rig.setGuidedPlane('side');break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);rig.setGuidedPlane('perspective');}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');if(typeof updateGuidedProgress==='function')updateGuidedProgress();}
 $$('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
-function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
+function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],character:['Character workshop','Proportions, anatomy and modular parts'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
+function refreshCharacterShapeFields(){
+  const character=currentCharacter();
+  const ids={height:'shapeHeight',build:'shapeBuild',head:'shapeHead',arms:'shapeArms',legs:'shapeLegs'};
+  const notice=$('#characterShapeNotice');
+  const enabled=!!character?.userData?.modelMakerCharacter;
+  if(notice)notice.textContent=enabled
+    ? `${character.name} · proportions can be edited while the articulated rig stays attached.`
+    : 'Select a Model Maker R15 character in the viewport or Project tree to edit its proportions.';
+  for(const [key,id] of Object.entries(ids)){
+    const input=$('#'+id);if(!input)continue;
+    input.disabled=!enabled;
+    if(enabled)input.value=String(character.userData.modelMakerProportions?.[key]??1);
+    const output=input.parentElement?.querySelector('output');
+    if(output)output.textContent=(Number(input.value)||1).toFixed(2)+'×';
+  }
+}
+function readCharacterShapeControls(){
+  return {
+    height:Number($('#shapeHeight').value)||1,
+    build:Number($('#shapeBuild').value)||1,
+    head:Number($('#shapeHead').value)||1,
+    arms:Number($('#shapeArms').value)||1,
+    legs:Number($('#shapeLegs').value)||1
+  };
+}
+['#shapeHeight','#shapeBuild','#shapeHead','#shapeArms','#shapeLegs'].forEach(selector=>{
+  const input=$(selector);
+  input?.addEventListener('input',()=>{const out=input.parentElement?.querySelector('output');if(out)out.textContent=(Number(input.value)||1).toFixed(2)+'×';});
+});
+$('#applyCharacterShapeBtn').onclick=()=>{
+  try{
+    const character=currentCharacter();
+    if(!character)throw new Error('Select a Model Maker R15 character first.');
+    updateR15CharacterShape(character,readCharacterShapeControls());
+    if(rig.model===character){rig.captureRestPose();rig.createVisuals();}
+    character.updateMatrixWorld(true);refreshCharacterShapeFields();pushHistory();queueAutosave();
+    toast('Character proportions updated. Its named rig and joint connections were preserved.');
+  }catch(error){toast(error.message||'Could not update character proportions.');}
+};
+$('#resetCharacterShapeBtn').onclick=()=>{
+  try{
+    const character=currentCharacter();
+    if(!character)throw new Error('Select a Model Maker R15 character first.');
+    const defaults=character.userData.modelMakerCharacterStyle==='female'
+      ? {height:1,build:.94,head:.98,arms:.96,legs:.98}
+      : {height:1,build:1,head:1,arms:1,legs:1};
+    updateR15CharacterShape(character,defaults);
+    if(rig.model===character){rig.captureRestPose();rig.createVisuals();}
+    refreshCharacterShapeFields();pushHistory();queueAutosave();toast('Default character proportions restored.');
+  }catch(error){toast(error.message||'Could not reset character shape.');}
+};
+function addCharacterPartToCurrent(type){
+  const part=createCharacterPart(type);
+  const character=currentCharacter();
+  if(!character){
+    part.userData.modelMakerAccessoryRoot=true;
+    registerObject(part,'Character Part');
+    frameObject(part);
+    toast(part.name+' created as a standalone part. Select a character first to auto-attach future parts.');
+    return part;
+  }
+  const boneName=part.userData.characterTargetBone||'Hips';
+  let targetBone=null;
+  character.traverse(object=>{if(object.isBone&&object.name===boneName)targetBone=object;});
+  if(!targetBone)targetBone=character;
+  if(part.userData.modelMakerReplaceHead){
+    const old=[];
+    character.traverse(object=>{
+      if(object.isMesh&&['head','hair','face'].includes(object.userData?.characterRegion))old.push(object);
+    });
+    for(const object of old){object.parent?.remove(object);object.geometry?.dispose();}
+  }
+  part.userData.modelMakerAccessoryRoot=true;
+  part.position.set(0,0,0);part.quaternion.identity();part.scale.set(1,1,1);
+  targetBone.add(part);
+  character.updateMatrixWorld(true);
+  // Rescan once so newly added wing, tail and extra-arm bones enter the rig list.
+  if(rig.model===character){rig.remove();rig.setModel(character);}
+  selectObject(part);
+  refreshSceneTree();pushHistory();queueAutosave();
+  toast(`${part.name} attached to ${boneName}. Select it from Project to reposition or resize the part.`);
+  return part;
+}
+Array.from(document.querySelectorAll('[data-character-part]')).forEach(button=>{
+  button.addEventListener('click',()=>{try{addCharacterPartToCurrent(button.dataset.characterPart);}catch(error){console.error(error);toast(error.message||'Could not add character part.');}});
+});
+function setEditorLayout(desktop){
+  document.body.classList.toggle('desktop-layout',desktop);
+  const button=$('#desktopLayoutBtn');
+  if(button){button.textContent=desktop?'Mobile':'Desktop';button.classList.toggle('active',desktop);}
+  try{localStorage.setItem('modelMakerLayout',desktop?'desktop':'mobile');}catch{}
+  setTimeout(()=>{const width=viewport.clientWidth,height=viewport.clientHeight;renderer.setSize(width,height,false);camera.aspect=Math.max(.1,width/Math.max(1,height));camera.updateProjectionMatrix();orbit.update();},80);
+}
+$('#desktopLayoutBtn').onclick=()=>setEditorLayout(!document.body.classList.contains('desktop-layout'));
+try{setEditorLayout(localStorage.getItem('modelMakerLayout')==='desktop');}catch{setEditorLayout(false);}
+
 function collapsePanelForViewportGesture(){if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');}
 $$('[data-open-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.openPanel));$('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');$('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclick=()=>$('#helpDialog').close();
@@ -618,7 +616,7 @@ function playAnimationDraft(){
 }
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
 function makeRigClip(name){
-  if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');
+  if(!rig.model||(!rig.bound&&!rig.rigidBound))throw new Error('Create a rig first. Modular R15 characters are already articulated; imported meshes need Bind Skin.');
   rig.restPose();
   const tracks=[];
   const findBone=(...names)=>names.map(n=>rig.boneByName.get(n)).find(Boolean);
@@ -723,7 +721,7 @@ function makeRigClip(name){
   toast(`${name} animation added to the character. Export GLB to keep it.`);
   return clip;
 }
-$$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
+$$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(rig.model||selected,clip);}catch(e){toast(e.message);}});
 $('#addAnimationKeyBtn').onclick=()=>{try{addAnimationKeyframe();}catch(e){toast(e.message);}};
 $('#removeAnimationKeyBtn').onclick=()=>{try{const draft=getAnimationDraft(),time=Number($('#animationPlayhead').value)||0;if(!draft.keys.length)throw new Error('There are no keyframes to remove.');let index=0;for(let i=1;i<draft.keys.length;i++)if(Math.abs(draft.keys[i].time-time)<Math.abs(draft.keys[index].time-time))index=i;draft.keys.splice(index,1);selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Nearest keyframe removed.');}catch(e){toast(e.message);}};
 $('#clearAnimationKeysBtn').onclick=()=>{try{const draft=getAnimationDraft();draft.keys=[];selected.userData.modelMakerAnimationDraft=draft;stopAnimation(false);pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Animation keyframes cleared.');}catch(e){toast(e.message);}};
@@ -776,8 +774,8 @@ refreshGuidedSurfaceOptions();updateGuidedProgress();
 // --- Rig UI ---
 
 $('#scanAnatomyBtn').onclick=()=>{try{if(!selected)throw new Error('Select a model first.');const result=scanAnatomy(selected),preset={human:'human',animal:'quadruped',bird:'bird',spider:'spider',serpent:'serpent',creature:'simple'}[result.type]||'simple';$('#rigPreset').value=preset;$('#anatomyStatus').textContent=`${result.label} suggestion · ${result.confidence}% geometric confidence. ${result.reason} Dimensions: ${result.dimensions.x} × ${result.dimensions.y} × ${result.dimensions.z}. ${result.warning}`;toast(`Suggested ${result.label} rig. Review the preset, then create it.`);}catch(e){$('#anatomyStatus').textContent=e.message;toast(e.message);}};
-$('#autoRigBtn').onclick=()=>{try{if(!selected)throw new Error('Select a character model first.');rig.setModel(selected);const count=rig.create($('#rigPreset').value);$('#boneList').value='';updateGuidedProgress();toast(`Starting rig created: ${count} bones.`);openPanel('rig');pushHistory();queueAutosave();}catch(e){toast(e.message);}};
-$('#bindBtn').onclick=()=>{try{rig.bind();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#autoRigBtn').onclick=()=>{try{if(!selected)throw new Error('Select a character model first.');rig.setModel(selected);if(rig.rigidBound){toast('This R15 character already has an articulated skeleton. Select and move its bones, or add extra parts from Character.');openPanel('rig');return;}const count=rig.create($('#rigPreset').value);$('#boneList').value='';updateGuidedProgress();toast(`Starting rig created: ${count} bones.`);openPanel('rig');pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#bindBtn').onclick=()=>{try{if(rig.rigidBound){toast('This R15 character is already articulated. Bind Skin is not needed.');return;}rig.bind();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#resetRigBtn').onclick=()=>{stopAnimation(true);const restored=rig.resetRig();if(restored){selectObject(restored);pushHistory();queueAutosave();}};
 $('#restPoseBtn').onclick=()=>{try{rig.restPose();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#rigXrayBtn').onclick=e=>{rig.setXray(!rig.xray);e.target.classList.toggle('active',rig.xray);};

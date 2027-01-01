@@ -19,6 +19,7 @@
     <div class="brand"><span class="brand-mark">M</span><span>MODEL <b>MAKER</b><small>STUDIO</small></span></div>
     <div class="top-status"><span id="saveState" class="status-dot"></span><span id="statusText">Ready</span></div>
     <div class="top-actions">
+      <button id="desktopLayoutBtn" class="layout-toggle" title="Switch between compact mobile and desktop-style workspace">Desktop</button>
       <button id="undoBtn" class="icon-btn" title="Undo">↶</button>
       <button id="redoBtn" class="icon-btn" title="Redo">↷</button>
       <button id="helpBtn" class="icon-btn" title="Quick guide">?</button>
@@ -82,6 +83,46 @@
           <p class="help-text">Start with primitives and prop kits, then combine, scale, rotate and colour each part. GLB files are recommended; OBJ and STL are also supported. Imported meshes can be inspected and rigged here too.</p>
         </section>
 
+        <section class="panel-section hidden" data-panel="character">
+          <div class="rig-intro"><div class="rig-illustration">♟</div><div><b>Character workshop</b><p>Shape a classic block character, then attach reusable anatomy and fantasy parts to its rig.</p></div></div>
+          <div class="section-label">BODY PROPORTIONS</div>
+          <div id="characterShapeNotice" class="notice">Select a Model Maker R15 character in the viewport or Project tree to edit its proportions.</div>
+          <label class="range-label">Height <input id="shapeHeight" type="range" min="0.78" max="1.25" step="0.01" value="1"><output>1.00×</output></label>
+          <label class="range-label">Build · slim / broad <input id="shapeBuild" type="range" min="0.68" max="1.42" step="0.01" value="1"><output>1.00×</output></label>
+          <label class="range-label">Head size <input id="shapeHead" type="range" min="0.82" max="1.24" step="0.01" value="1"><output>1.00×</output></label>
+          <label class="range-label">Arm thickness <input id="shapeArms" type="range" min="0.72" max="1.35" step="0.01" value="1"><output>1.00×</output></label>
+          <label class="range-label">Leg thickness <input id="shapeLegs" type="range" min="0.72" max="1.35" step="0.01" value="1"><output>1.00×</output></label>
+          <div class="button-row"><button id="applyCharacterShapeBtn" class="primary-btn">Apply proportions</button><button id="resetCharacterShapeBtn">Reset shape</button></div>
+          <p class="help-text">These controls change the selected character's proportions while keeping its named joint hierarchy. Height scales the body vertically; Build changes the torso/pelvis width; the other controls resize the related regions.</p>
+
+          <div class="section-label section-gap">MODULAR BODY PARTS</div>
+          <p class="help-text">Select an R15 character first. New parts will attach to the matching named bone automatically. With no character selected, parts are created as standalone objects.</p>
+          <div class="quick-grid character-parts-grid">
+            <button class="quick-card" data-character-part="humanHead"><span>◉</span><b>Human head</b><small>Replace head</small></button>
+            <button class="quick-card" data-character-part="wolfHead"><span>♧</span><b>Wolf head</b><small>Beastfolk</small></button>
+            <button class="quick-card" data-character-part="horns"><span>♢</span><b>Horn pair</b><small>Head add-on</small></button>
+            <button class="quick-card" data-character-part="ears"><span>◖</span><b>Ear pair</b><small>Head add-on</small></button>
+            <button class="quick-card" data-character-part="wings"><span>✧</span><b>Wing pair</b><small>3 bones each</small></button>
+            <button class="quick-card" data-character-part="tail"><span>〰</span><b>Segmented tail</b><small>5 movable bones</small></button>
+            <button class="quick-card" data-character-part="extraArm"><span>↗</span><b>Extra arm</b><small>3 joint chain</small></button>
+            <button class="quick-card" data-character-part="torso"><span>▣</span><b>Torso</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="pelvis"><span>▰</span><b>Pelvis</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="upperArm"><span>▯</span><b>Upper arm</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="forearm"><span>▯</span><b>Forearm</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="hand"><span>♧</span><b>Hand</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="thigh"><span>▯</span><b>Thigh</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="shin"><span>▯</span><b>Shin</b><small>Standalone part</small></button>
+            <button class="quick-card" data-character-part="foot"><span>⌁</span><b>Foot</b><small>Standalone part</small></button>
+          </div>
+          <div class="notice">Wings, tails and extra arms contain their own named bones. They are added to the selected character and can be posed in Rig. More beast heads, hands, feet, horns, armour and body shapes can be added to this library without changing the shared humanoid core.</div>
+          <div class="section-label section-gap">OPTIONAL DESKTOP-GRADE TOOLS</div>
+          <div class="notice">For deeper modelling and animation, these free browser tools can complement Model Maker. They open as separate apps; they are not embedded into this project.</div>
+          <div class="button-row"><a href="https://blockbench.net/" target="_blank" rel="noopener">Blockbench Web ↗</a><a href="https://peer2p.github.io/mesheditor/" target="_blank" rel="noopener">Mesh Editor ↗</a></div>
+          <div class="button-row"><a href="https://threejs.org/editor/" target="_blank" rel="noopener">Three.js Editor ↗</a><a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener">Mesh Editor source ↗</a></div>
+          <p class="help-text">Blockbench is useful for block-style characters and animation clips. Mesh Editor offers browser-based modelling and rigging tools. Three.js Editor is useful for quick scene and GLB checks. Use GLB between tools and preserve the same bone names and rest pose.</p>
+
+        </section>
+
         <section class="panel-section hidden" data-panel="object">
           <div class="section-label">SELECTION</div>
           <div class="selected-card"><span class="selected-icon">◇</span><div><b id="selectedName">Nothing selected</b><small id="selectedType">Tap an object in the viewport</small></div></div>
@@ -131,7 +172,8 @@
             <p class="guided-footnote">On phones, the Rig drawer closes automatically after you start a tap or trace so the full character stays visible; reopen Rig from the bottom navigation between strokes. Tracing follows the visible model surface as a placement guide; it does not understand hair or clothing as anatomy. For the most accurate 3D result, do a front pass and a side-depth pass. Right-side landmarks can be placed manually after mirroring.</p>
           </div>
           <label class="field-label">Rig preset<select id="rigPreset"><option value="gylphBlock">GYLPH Block Humanoid · 22 compatible bones</option><option value="gylphDwarf">GYLPH Dwarf · short/broad rig</option><option value="gylphAngel">GYLPH Angel · wing bones</option><option value="gylphSnakefolk">GYLPH Snakefolk · tail bones</option><option value="gylphDraconic">GYLPH Draconic · wing + tail bones</option><option value="human">Humanoid — full body + fingers</option><option value="quadruped">Quadruped — four legs + tail</option><option value="bird">Bird — wings + legs</option><option value="spider">Spider — eight legs</option><option value="serpent">Serpent — spine chain</option><option value="simple">Simple — root + spine</option></select></label>
-          <div class="button-row"><button id="autoRigBtn" class="primary-btn">Create / rebuild rig</button><button id="bindBtn">Bind skin</button></div>
+          <div class="button-row"><button id="autoRigBtn" class="primary-btn">Create / rebuild rig</button><button id="bindBtn">Bind skin (mesh rig)</button></div>
+          <p class="help-text">R15 modular characters are already articulated. Their body parts are attached directly to named bones, so they do not need automatic skin binding. Imported unrigged meshes still use Create rig and Bind skin.</p>
           <div class="button-row"><button id="resetRigBtn">Reset rig</button><button id="restPoseBtn">Rest pose</button><button id="rigXrayBtn" class="active">X-ray</button></div>
           <div class="section-label section-gap">STEP 2 · EASY HAND RIGGING</div>
           <div class="hand-workflow">
@@ -253,6 +295,7 @@
 
   <nav class="bottom-nav" aria-label="Workspace tools">
     <button data-open-panel="create" class="active"><span>＋</span><small>Create</small></button>
+    <button data-open-panel="character"><span>♟</span><small>Character</small></button>
     <button data-open-panel="object"><span>⌖</span><small>Object</small></button>
     <button data-open-panel="rig"><span>♧</span><small>Rig</small></button>
     <button data-open-panel="animation"><span>◉</span><small>Animate</small></button>

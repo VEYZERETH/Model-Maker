@@ -68,3 +68,15 @@ Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast are lightweight
 - GYLPH Snakefolk adds TailRoot and Tail_01 through Tail_08. It retains the humanoid core names for compatibility; its final serpentine mesh may not use the two leg branches.
 - GYLPH Draconic adds both wing chains and TailRoot/Tail_01 through Tail_05.
 - These are skeleton templates. They do not create final race meshes or special locomotion/collision systems. Inspect and adjust the extension bones to each race mesh.
+
+
+## R15 modular character workshop (new foundation)
+
+- The R15-inspired Human starter is created from original procedural geometry using the user-supplied reference for proportion guidance only. The uploaded reference mesh is not bundled in Model Maker.
+- The character is already articulated: body meshes are parented to named bones. This rigid-part approach avoids running generic proximity-weight skin binding over the blockout body. The R15 starter does not need Bind Skin.
+- Arms, hands, fingers, legs and feet each have their own named joint hierarchy; shoulder/elbow/wrist and hip/knee/ankle parts overlap to reduce visible gaps when posed.
+- Proportion controls adjust height, build, head size, arm thickness and leg thickness.
+- The modular part library contains human/wolf heads, horn and ear pairs, articulated wings, a segmented tail, an extra arm and separate base body parts. Parts attach to named character bones and can be selected independently.
+- The desktop-style layout changes the app arrangement only. It cannot run the native Blender desktop application inside Chrome.
+- External options linked from Character: Blockbench Web (mobile-capable PWA and keyframe animation), Mesh Editor (touch/browser modelling, sculpting, rigging and animation tools) and Three.js Editor (scene/GLB inspection). They remain separate apps and are not embedded in Model Maker.
+- Limit: this first model is a low-poly articulated blockout, not a final high-detail production character or a full smooth-deformation skinned character. Test shoulder, elbow, wrist, hip, knee and ankle bends before producing clothing/armour variants.
