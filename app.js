@@ -97,7 +97,7 @@ function buildGylphBlockCharacter(){
   box('Pelvis',[.46,.27,.32],[0,.91,0],joint);
   box('Torso_Lower',[.52,.34,.31],[0,1.20,0],body);
   box('Chest',[.68,.36,.34],[0,1.49,0],body);
-  box('Neck',[.18,.16,.18],[0,1.75,0],joint,.0);
+  box('Neck',[.18,.16,.18],[0,1.75,0],joint,[0,0,0]);
   box('Head',[.43,.43,.37],[0,1.96,0],body);
   for(const side of [-1,1]){
     const tag=side<0?'Left':'Right';
