@@ -40,3 +40,8 @@ Guided placements are surface-raycast geometry guides, not semantic AI or volume
 - Generated preview clips are registered with the selected character so the existing GLB exporter can include them.
 - Bumped the service-worker cache to v6.
 - These are authoring/blockout tools; final race meshes, face assets, clothing models and production combat animation still require separate asset work.
+
+- Added guided GYLPH race skeleton targets for Dwarf, Angel, Snakefolk and Draconic, with matching wing/tail extension chains.
+- Added an original low-poly GYLPH block character starter in the Create panel.
+- Changed preview playback so Idle/Walk/Sprint loop while Wave, Jump, Fall, Landing and combat actions play once.
+- Added Model Maker GitHub Actions checks for module syntax and key new feature hooks.
