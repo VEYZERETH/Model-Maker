@@ -426,54 +426,68 @@ function makeFxPreset(kind){
   const config={
     bladeSlash:{name:'FX_BladeSlash',duration:.62},
     impactBurst:{name:'FX_ImpactBurst',duration:.82},
-    groundSlam:{name:'FX_GroundSlam',duration:.9}
+    groundSlam:{name:'FX_GroundSlam',duration:.9},
+    beamAttack:{name:'FX_BeamAttack',duration:.72},
+    energyOrb:{name:'FX_EnergyOrb',duration:1.05},
+    novaExplosion:{name:'FX_NovaExplosion',duration:.95}
   }[kind];
-  if(!config)throw new Error('Choose a supported FX preset.');
+  if(!config)throw new Error('Choose a supported effect preset.');
+  const main=$('#fxPrimaryColor')?.value||'#8d5cff';
+  const accent=$('#fxAccentColor')?.value||'#ffbd5a';
+  const glow=new THREE.Color(main).lerp(new THREE.Color('#ffffff'),.42).getStyle();
   const group=new THREE.Group();group.name=config.name;
   const tracks=[];
-  const addPart=(name,geometry,color,position,rotation,scale,delta)=>{
+  const addPart=(name,geometry,color,position,rotation=[0,0,0],scale=[1,1,1],delta=[0,0,0,0,0,0])=>{
     const part=mesh(geometry,color,name);
-    const mat=part.material;
-    mat.emissive=new THREE.Color(color);
-    mat.emissiveIntensity=.65;
-    mat.roughness=.28;
-    part.position.set(...position);
-    part.rotation.set(...rotation);
-    part.scale.set(...scale);
-    group.add(part);
+    const mat=part.material;mat.emissive=new THREE.Color(color);mat.emissiveIntensity=.68;mat.roughness=.28;
+    part.position.set(...position);part.rotation.set(...rotation);part.scale.set(...scale);group.add(part);
     const end=[position[0]+delta[0],position[1]+delta[1],position[2]+delta[2]];
     const q0=part.quaternion.clone();
     const q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0]+delta[3],rotation[1]+delta[4],rotation[2]+delta[5]));
-    tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,[0,config.duration*.42,config.duration],[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
-    const qValues=[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w];
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,[0,config.duration*.42,config.duration],[...qValues.slice(0,4),...qValues.slice(4,8),...qValues.slice(8,12)]));
+    const times=[0,config.duration*.42,config.duration];
+    tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,times,[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,times,[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w]));
     tracks.push(new THREE.VectorKeyframeTrack(`${name}.scale`,[0,config.duration*.72,config.duration],[...scale,scale[0]*.58,scale[1]*.58,scale[2]*.58,.001,.001,.001]));
     return part;
   };
 
   if(kind==='bladeSlash'){
-    for(let i=0;i<5;i++){
-      const t=i/4;
-      addPart(`SlashBlade_${i+1}`,new THREE.BoxGeometry(.62-t*.12,.035,.075),i%2?'#8c43ed':'#ed315f',
-        [(t-.5)*.72,.08+Math.sin(t*Math.PI)*.15,.08],
-        [0,0,(t-.5)*.72],[1,1,1],[(t-.5)*.3,.12,0,0,0,(t-.5)*.35]);
+    for(let i=0;i<6;i++){
+      const t=i/5;
+      addPart(`SlashTrail_${i+1}`,new RoundedBoxGeometry(.66-t*.12,.045,.07,2,.018),i%2?accent:main,
+        [(t-.5)*.78,.08+Math.sin(t*Math.PI)*.18,.08],[0,0,(t-.5)*.68],[1,1,1],[(t-.5)*.34,.13,0,0,0,(t-.5)*.55]);
     }
-    addPart('SlashFlash',new THREE.SphereGeometry(.12,10,8),'#f7b7ff',[0,.08,.04],[0,0,0],[1,1,1],[0,.14,0,0,0,0]);
-  }else if(kind==='impactBurst'){
-    addPart('ImpactCore',new THREE.IcosahedronGeometry(.17,1),'#f4d5ff',[0,0,0],[0,0,0],[1,1,1],[0,.2,0,0,0,0]);
-    for(let i=0;i<10;i++){
-      const a=i/10*Math.PI*2,spread=.72+(i%3)*.16;
-      addPart(`ImpactShard_${i+1}`,new THREE.ConeGeometry(.09,.42+(i%2)*.1,5),i%2?'#a23cf0':'#f2386c',
+    addPart('SlashFlash',new THREE.SphereGeometry(.13,12,10),glow,[0,.08,.04],[0,0,0],[1,1,1],[0,.15,0,0,0,0]);
+  }else if(kind==='impactBurst'||kind==='novaExplosion'){
+    const count=kind==='novaExplosion'?18:10;
+    addPart('ImpactCore',new THREE.IcosahedronGeometry(kind==='novaExplosion'?.24:.17,1),glow,[0,0,0],[0,0,0],[1,1,1],[0,.2,0,0,0,0]);
+    for(let i=0;i<count;i++){
+      const a=i/count*Math.PI*2,spread=(kind==='novaExplosion'?1.05:.72)+(i%3)*.16;
+      addPart(`ImpactShard_${i+1}`,new THREE.ConeGeometry(.08,.36+(i%2)*.14,5),i%2?accent:main,
         [Math.cos(a)*.12,Math.sin(a)*.12,.02],[Math.PI/2,0,a],[1,1,1],
         [Math.cos(a)*spread,Math.sin(a)*spread,.12,Math.cos(a)*.3,Math.sin(a)*.3,1.3]);
     }
-  }else{
-    addPart('ShockwaveRing',new THREE.TorusGeometry(.42,.035,6,28),'#9b55ed',[0,.02,0],[Math.PI/2,0,0],[1,1,1],[0,0,0,0,0,0]);
-    for(let i=0;i<8;i++){
-      const a=i/8*Math.PI*2;
-      addPart(`GroundShard_${i+1}`,new THREE.ConeGeometry(.1,.4+(i%2)*.12,5),i%2?'#ef3c69':'#9142ec',
+    const ring=addPart('ImpactRing',new THREE.TorusGeometry(.34,.035,6,28),accent,[0,0,0],[0,0,0],[.3,.3,.3],[0,0,0,0,0,0]);
+    ring.rotation.x=Math.PI/2;
+  }else if(kind==='groundSlam'){
+    const ring=addPart('ShockwaveRing',new THREE.TorusGeometry(.42,.04,7,36),main,[0,.02,0],[Math.PI/2,0,0],[.25,.25,.25],[0,0,0,0,0,0]);
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI*2;
+      addPart(`GroundShard_${i+1}`,new THREE.ConeGeometry(.1,.4+(i%2)*.12,5),i%2?accent:main,
         [Math.cos(a)*.34,.08,Math.sin(a)*.34],[0,0,-a],[1,1,1],
         [Math.cos(a)*.7,.48,Math.sin(a)*.7,0,0,(i%2?1:-1)*1.2]);
+    }
+  }else if(kind==='beamAttack'){
+    addPart('BeamOuter',new THREE.CylinderGeometry(.13,.22,2.7,10,1,true),main,[0,0,-1.35],[Math.PI/2,0,0],[1,1,1],[0,0,-1.0,0,0,0]);
+    addPart('BeamCore',new THREE.CylinderGeometry(.055,.10,2.62,8,1,true),glow,[0,0,-1.32],[Math.PI/2,0,0],[1,1,1],[0,0,-1.0,0,0,0]);
+    addPart('BeamMuzzle',new THREE.TorusGeometry(.27,.04,7,24),accent,[0,0,-.12],[Math.PI/2,0,0],[.45,.45,.45],[0,0,-.2,0,0,0]);
+    addPart('BeamEnd',new THREE.SphereGeometry(.2,12,10),glow,[0,0,-2.65],[0,0,0],[1,1,1],[0,0,-.7,0,0,0]);
+  }else if(kind==='energyOrb'){
+    addPart('OrbCore',new THREE.IcosahedronGeometry(.28,2),main,[0,0,0],[0,0,0],[.15,.15,.15],[0,0,0,0,Math.PI*2,0]);
+    addPart('OrbGlow',new THREE.SphereGeometry(.34,16,12),glow,[0,0,0],[0,0,0],[.1,.1,.1],[0,0,0,0,Math.PI,0]);
+    for(let i=0;i<3;i++){
+      const ring=addPart(`OrbRing_${i+1}`,new THREE.TorusGeometry(.43+i*.08,.025,6,28),i%2?accent:main,[0,0,0],[Math.PI/2+i*.45,0,i*.7],[.35,.35,.35],[0,0,0,Math.PI*.5,Math.PI,Math.PI]);
+      ring.material.emissiveIntensity=.9;
     }
   }
 
@@ -481,7 +495,7 @@ function makeFxPreset(kind){
   registerObject(group,config.name);
   importedClips.set(group,[clip]);
   refreshImportedAnimations();
-  toast(`${config.name} created. Preview it, then export GLB to keep its animation.`);
+  toast(`${config.name} created. Use Object/Material to adjust its parts and colours, then export GLB.`);
   playAnimationClip(group,clip);
   return group;
 }
