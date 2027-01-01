@@ -65,7 +65,7 @@ jobs:
           if (!app.includes("preset:$('#guidedRigTarget').value")) {
             throw new Error('Guided rig target is not connected to the builder.');
           }
-          if (!app.includes('function buildGylphBlockCharacter()') || !app.includes("case'gylphBlock':return buildGylphBlockCharacter()")) {
+          if (!app.includes('function buildGylphBlockCharacter()') || !app.includes("case'gylphBlock':case'gylphBlockMale':return buildGylphBlockCharacter()")) {
             throw new Error('GYLPH block starter model is not wired into Create.');
           }
           for (const builder of ['buildClassicBlockHuman','buildGylphBlockFemale','buildGylphVanguardArmour']) {
