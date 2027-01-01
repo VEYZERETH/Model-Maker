@@ -42,3 +42,13 @@ GYLPH standard uses 2.15 m visual height, collision radius 0.36 m, collision hei
 5. Export GLB.
 6. Inspect that all 22 names remain in the exported skeleton and that all animation tracks target existing names.
 7. Check front, side and three-quarter views, feet contact, collision and camera in GYLPH.
+
+## Race-specific rig presets
+
+Model Maker also offers Guided Rig target options for:
+- **GYLPH Dwarf:** the same 22-bone core, positioned from the shorter/broader source mesh bounds. The model itself must be authored with dwarf proportions.
+- **GYLPH Angel:** the core plus Left/Right WingRoot, WingMid and WingTip joints.
+- **GYLPH Snakefolk:** the core plus TailRoot and Tail_01 through Tail_08. The lower tail positions are an initial chain guide; adjust to the actual serpentine mesh.
+- **GYLPH Draconic:** the core plus wing chains and TailRoot/Tail_01 through Tail_05.
+
+These are skeleton blueprints, not finished race assets. Snakefolk retains the humanoid core names for shared animation compatibility; its leg branches may be unused or hidden by the final serpentine mesh. It will need its own tail-aware movement and collision system before gameplay.
