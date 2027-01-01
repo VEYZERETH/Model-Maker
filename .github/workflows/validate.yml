@@ -7,6 +7,7 @@ on:
       - feature/gylph-block-rig-and-animation-kit
       - feature/classic-block-characters-animation-workspace
       - feature/fbx-blender-animation-interchange
+      - feature/r15-modular-character-workshop
   pull_request:
     branches:
       - main
@@ -28,7 +29,7 @@ jobs:
       - name: Check JavaScript module syntax
         run: |
           set -e
-          for file in app.js rig.js anatomy.js trellis.js; do
+          for file in app.js character-workbench.js rig.js anatomy.js trellis.js; do
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done
@@ -39,6 +40,7 @@ jobs:
           const html = readFileSync('index.html', 'utf8');
           const app = readFileSync('app.js', 'utf8');
           const rig = readFileSync('rig.js', 'utf8');
+          const character = readFileSync('character-workbench.js', 'utf8');
           if (/(?<!\$)\$\(['"][^'"]+['"]\)\.forEach/.test(app)) {
             throw new Error('Use the all-elements selector ($$) before calling forEach; a single-element selector ($) stops app initialization.');
           }
@@ -46,6 +48,18 @@ jobs:
           const required = [
             'guidedRigTarget',
             'data-kit="gylphBlock"',
+            'data-open-panel="character"',
+            'data-panel="character"',
+            'id="shapeHeight"',
+            'id="shapeBuild"',
+            'id="shapeHead"',
+            'id="shapeArms"',
+            'id="shapeLegs"',
+            'id="desktopLayoutBtn"',
+            'data-character-part="wolfHead"',
+            'data-character-part="wings"',
+            'data-character-part="tail"',
+            'data-character-part="extraArm"',
             'data-open-panel="animation"',
             'data-panel="animation"',
             'id="animationPlayhead"',
@@ -108,7 +122,7 @@ jobs:
           if (!html.slice(animationStart, materialStart).includes('data-pose="Sprint"') || !html.slice(animationStart, materialStart).includes('data-fx-preset="beamAttack"')) {
             throw new Error('Animation panel is missing motion or FX presets.');
           }
-          if (!sw.includes("model-maker-studio-v10")) {
+          if (!sw.includes("model-maker-studio-v11")) {
             throw new Error('Service worker cache was not bumped for installed phone users.');
           }
           if (!app.includes("import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';") || !app.includes("ext==='fbx'")) {
@@ -116,6 +130,21 @@ jobs:
           }
           if (!app.includes("$('#exportSelectedGlbBtn').onclick") || !app.includes('new GLTFExporter().parseAsync(selected')) {
             throw new Error('Selected-character GLB animation export is missing.');
+          }
+          if (!app.includes("import {buildR15Character,createCharacterPart,updateR15CharacterShape} from './character-workbench.js';")) {
+            throw new Error('R15 character workbench module is not imported.');
+          }
+          if (!app.includes('function addCharacterPartToCurrent(type)') || !app.includes('function refreshCharacterShapeFields()')) {
+            throw new Error('Character part attachment or proportion controls are not wired.');
+          }
+          if (!character.includes('export function buildR15Character') || !character.includes('export function createCharacterPart') || !character.includes('export function updateR15CharacterShape')) {
+            throw new Error('Character workbench exports are incomplete.');
+          }
+          if (!character.includes('LeftLowerArm') || !character.includes('LeftLowerLeg') || !character.includes('Left_Index_1')) {
+            throw new Error('R15 character does not contain connected arm, leg and finger joints.');
+          }
+          if (!rig.includes('modelMakerRigidRig') || !rig.includes('This R15 character is already articulated')) {
+            throw new Error('Rig system does not protect pre-articulated R15 body parts from automatic skin binding.');
           }
           if (!app.includes('function makeFxPreset(kind)')) {
             throw new Error('Animated FX asset builder was not found.');
