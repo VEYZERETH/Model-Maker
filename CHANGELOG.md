@@ -54,3 +54,14 @@ Guided placements are surface-raycast geometry guides, not semantic AI or volume
 - Added Sprint preview and six colour-editable FX starters: slash, impact burst, ground slam, beam attack, energy orb and nova explosion.
 - Fixed single-element querySelector calls incorrectly used with forEach; this stopped panel/control initialization and is the reason the GYLPH Block card could appear to do nothing.
 - Bumped the service-worker cache to v9.
+
+
+## R15 modular character workshop
+- Replaced the disconnected-piece R6-like starter with a new R15-inspired procedural Human using a named Root/core hierarchy and articulated body segments.
+- Added overlapping shoulder, elbow, wrist, hip, knee and ankle geometry; added articulated C-grip hands with three-joint thumb/index/middle/ring/little chains.
+- Added character proportions: height, build, head, arm thickness and leg thickness.
+- Added attachable human/wolf heads, horns, ears, wings, segmented tail, extra arms and standalone torso/limb parts.
+- Added nested Project-tree selection for attached character accessories and a desktop-style viewport/inspector layout toggle.
+- R15 characters are recognised as already articulated; generic proximity-weight Bind Skin and finger trace are intentionally bypassed for this rig type.
+- Added Blockbench, Mesh Editor and Three.js Editor as optional external browser-tool links; these are not embedded into Model Maker.
+- Bumped offline service-worker cache to v11 and precached the new character workbench module.
