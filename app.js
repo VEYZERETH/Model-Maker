@@ -257,7 +257,7 @@ function updateBoneLabelPosition(){
 function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
 function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
 function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;if(rig.model!==selected){rig.setModel(selected);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}
-  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();}
+  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();}
 function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.guidedPlacementMode?'Place landmark':rig.guidedTracing?'Body trace':rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
 function boneAnatomyInfo(name){
@@ -386,7 +386,7 @@ $('#cameraMenuBtn').onclick=()=>$('#cameraMenu').classList.toggle('hidden');
 let currentCameraView='perspective';
 function setCameraView(view){const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));currentCameraView=view;switch(view){case'front':camera.position.set(c.x,c.y,c.z+distance);rig.setGuidedPlane('front');break;case'side':camera.position.set(c.x+distance,c.y,c.z);rig.setGuidedPlane('side');break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);rig.setGuidedPlane('perspective');}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');if(typeof updateGuidedProgress==='function')updateGuidedProgress();}
 $$('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
-function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};$('#panelTitle').textContent=titles[name][0];$('#panelSubtitle').textContent=titles[name][1];$('#inspector').classList.add('open');}
+function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
 function collapsePanelForViewportGesture(){if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');}
 $$('[data-open-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.openPanel));$('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');$('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclick=()=>$('#helpDialog').close();
@@ -501,8 +501,92 @@ function makeFxPreset(kind){
 }
 
 // --- Animation preview and imported animation clips ---
-function refreshImportedAnimations(){const sel=$('#importedAnimation');if(!sel)return;const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}
-function playAnimationClip(root,clip){if(!root||!clip)return;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();const looping=['Idle','Walk','Sprint'].includes(clip.name);action.setLoop(looping?THREE.LoopRepeat:THREE.LoopOnce,looping?Infinity:1);action.clampWhenFinished=!looping;action.play();toast(`Playing ${clip.name||'animation'}${looping?' (loop)':' (one-shot)'}.`);}
+function refreshImportedAnimations(){const sel=$('#importedAnimation');if(sel){const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}refreshAnimationDraftUI();}
+function playAnimationClip(root,clip){if(!root||!clip)return null;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();const looping=['Idle','Walk','Sprint'].includes(clip.name)||!!clip.userData?.modelMakerLoop;action.setLoop(looping?THREE.LoopRepeat:THREE.LoopOnce,looping?Infinity:1);action.clampWhenFinished=!looping;action.play();toast(`Playing ${clip.name||'animation'}${looping?' (loop)':' (one-shot)'}.`);return action;}
+let animationDraftObjectUuid=null;
+function getAnimationDraft(){
+  if(!selected)throw new Error('Select a character or object first.');
+  let draft=selected.userData.modelMakerAnimationDraft;
+  if(!draft||draft.version!==1){
+    draft={version:1,name:'My_Animation',duration:2,keys:[]};
+    selected.userData.modelMakerAnimationDraft=draft;
+  }
+  animationDraftObjectUuid=selected.uuid;
+  return draft;
+}
+function refreshAnimationDraftUI(){
+  const status=$('#animationDraftStatus'),list=$('#animationKeyList');
+  if(!status||!list)return;
+  if(!selected){status.textContent='Select an object or character. Move, rotate or scale it, then add a keyframe at the current time.';list.innerHTML='<span class="small-muted">No keyframes yet.</span>';return;}
+  const draft=selected.userData.modelMakerAnimationDraft||{version:1,name:'My_Animation',duration:2,keys:[]};
+  if($('#animationClipName')&&document.activeElement!==$('#animationClipName'))$('#animationClipName').value=draft.name||'My_Animation';
+  if($('#animationDuration')&&document.activeElement!==$('#animationDuration'))$('#animationDuration').value=Number(draft.duration||2).toFixed(1);
+  const duration=Math.max(.1,Number(draft.duration)||2);
+  const slider=$('#animationPlayhead');slider.max=String(duration);
+  const time=Math.min(duration,Number(slider.value)||0);slider.value=String(time);
+  $('#animationTimeLabel').value=time.toFixed(2)+' s';
+  status.textContent=`${selected.name||'Selected object'} · ${draft.keys?.length||0} keyframe(s) · ${duration.toFixed(1)} seconds`;
+  list.replaceChildren();
+  const keys=[...(draft.keys||[])].sort((a,b)=>a.time-b.time);
+  if(!keys.length){list.innerHTML='<span class="small-muted">No keyframes yet. Add a key at 0s, transform the object, then add another later.</span>';return;}
+  keys.forEach((key,index)=>{
+    const row=document.createElement('div');row.className='animation-key-row';
+    const time=document.createElement('strong');time.textContent=key.time.toFixed(2)+' s';
+    const detail=document.createElement('span');detail.textContent=`Key ${index+1} · ${key.position.map(v=>v.toFixed(2)).join(', ')}`;
+    const jump=document.createElement('button');jump.textContent='Go';jump.onclick=()=>{$('#animationPlayhead').value=String(key.time);scrubAnimationDraft(key.time);};
+    row.append(time,detail,jump);list.append(row);
+  });
+}
+function scrubAnimationDraft(time){
+  if(!selected)return;
+  const draft=selected.userData.modelMakerAnimationDraft;
+  if(!draft?.keys?.length)return;
+  stopAnimation(false);
+  const keys=[...draft.keys].sort((a,b)=>a.time-b.time);
+  let a=keys[0],b=keys[keys.length-1];
+  for(let i=0;i<keys.length-1;i++)if(time>=keys[i].time&&time<=keys[i+1].time){a=keys[i];b=keys[i+1];break;}
+  const span=Math.max(0.0001,b.time-a.time),t=THREE.MathUtils.clamp((time-a.time)/span,0,1);
+  const mix=(left,right)=>left.map((v,i)=>THREE.MathUtils.lerp(v,right[i],t));
+  selected.position.fromArray(mix(a.position,b.position));
+  selected.quaternion.fromArray(a.quaternion).slerp(new THREE.Quaternion().fromArray(b.quaternion),t);
+  selected.scale.fromArray(mix(a.scale,b.scale));
+  selected.updateMatrixWorld(true);updateTransformFields();
+  $('#animationTimeLabel').value=time.toFixed(2)+' s';
+}
+function addAnimationKeyframe(){
+  const draft=getAnimationDraft(),time=THREE.MathUtils.clamp(Number($('#animationPlayhead').value)||0,0,Math.max(.1,Number($('#animationDuration').value)||2));
+  const key={time,position:selected.position.toArray(),quaternion:selected.quaternion.toArray(),scale:selected.scale.toArray()};
+  const existing=draft.keys.findIndex(k=>Math.abs(k.time-time)<.015);
+  if(existing>=0)draft.keys[existing]=key;else draft.keys.push(key);
+  draft.keys.sort((a,b)=>a.time-b.time);draft.name=$('#animationClipName').value.trim()||'My_Animation';draft.duration=Math.max(.1,Number($('#animationDuration').value)||2);
+  selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();
+  toast(existing>=0?'Keyframe updated.':'Keyframe added.');
+}
+function buildAnimationDraftClip(){
+  const draft=getAnimationDraft(),keys=[...draft.keys].sort((a,b)=>a.time-b.time);
+  if(keys.length<2)throw new Error('Add at least two keyframes at different times first.');
+  const duration=Math.max(Number(draft.duration)||2,keys[keys.length-1].time,.1);
+  const times=keys.map(k=>k.time);
+  const trackPrefix=selected.name||'Object';
+  const tracks=[
+    new THREE.VectorKeyframeTrack(`${trackPrefix}.position`,times,keys.flatMap(k=>k.position)),
+    new THREE.QuaternionKeyframeTrack(`${trackPrefix}.quaternion`,times,keys.flatMap(k=>k.quaternion)),
+    new THREE.VectorKeyframeTrack(`${trackPrefix}.scale`,times,keys.flatMap(k=>k.scale))
+  ];
+  const clipName=(draft.name||'My_Animation').replace(/[^a-zA-Z0-9 _-]/g,'_').replace(/\s+/g,'_').slice(0,48)||'My_Animation';
+  const clip=new THREE.AnimationClip(clipName,duration,tracks);
+  clip.userData={...(clip.userData||{}),modelMakerWorldRoot:true};
+  const existing=importedClips.get(selected)||[];
+  importedClips.set(selected,[...existing.filter(item=>item.name!==clipName),clip]);
+  refreshImportedAnimations();$('#importedAnimation').value=String((importedClips.get(selected)||[]).findIndex(item=>item.name===clipName));
+  draft.name=clipName;draft.duration=duration;selected.userData.modelMakerAnimationDraft=draft;
+  pushHistory();queueAutosave();toast(`${clipName} saved with ${keys.length} keyframes. Export GLB to keep it.`);
+  return clip;
+}
+function playAnimationDraft(){
+  const clip=buildAnimationDraftClip();
+  playAnimationClip(world,clip);
+}
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
 function makeRigClip(name){
   if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');
@@ -608,10 +692,35 @@ function makeRigClip(name){
   toast(`${name} animation added to the character. Export GLB to keep it.`);
   return clip;
 }
-$$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
-$('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
-$('#playImportedAnimationBtn').onclick=()=>{const clips=selected?(importedClips.get(selected)||[]):[],clip=clips[Number($('#importedAnimation').value)];if(!clip)return toast('Choose an imported animation clip first.');playAnimationClip(selected,clip);};
+$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
+$('#addAnimationKeyBtn').onclick=()=>{try{addAnimationKeyframe();}catch(e){toast(e.message);}};
+$('#removeAnimationKeyBtn').onclick=()=>{try{const draft=getAnimationDraft(),time=Number($('#animationPlayhead').value)||0;if(!draft.keys.length)throw new Error('There are no keyframes to remove.');let index=0;for(let i=1;i<draft.keys.length;i++)if(Math.abs(draft.keys[i].time-time)<Math.abs(draft.keys[index].time-time))index=i;draft.keys.splice(index,1);selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Nearest keyframe removed.');}catch(e){toast(e.message);}};
+$('#clearAnimationKeysBtn').onclick=()=>{try{const draft=getAnimationDraft();draft.keys=[];selected.userData.modelMakerAnimationDraft=draft;stopAnimation(false);pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Animation keyframes cleared.');}catch(e){toast(e.message);}};
+$('#buildAnimationClipBtn').onclick=()=>{try{buildAnimationDraftClip();}catch(e){toast(e.message);}};
+$('#playTimelineBtn').onclick=()=>{try{playAnimationDraft();}catch(e){toast(e.message);}};
+$('#animationClipName').onchange=()=>{if(!selected)return;const draft=getAnimationDraft();draft.name=$('#animationClipName').value.trim()||'My_Animation';selected.userData.modelMakerAnimationDraft=draft;queueAutosave();refreshAnimationDraftUI();};
+$('#animationDuration').onchange=()=>{if(!selected)return;const draft=getAnimationDraft();draft.duration=Math.max(.1,Math.min(30,Number($('#animationDuration').value)||2));$('#animationPlayhead').max=String(draft.duration);if(Number($('#animationPlayhead').value)>draft.duration)$('#animationPlayhead').value=String(draft.duration);selected.userData.modelMakerAnimationDraft=draft;queueAutosave();refreshAnimationDraftUI();};
+$('#animationPlayhead').oninput=e=>{const time=Number(e.target.value)||0;scrubAnimationDraft(time);$('#animationTimeLabel').value=time.toFixed(2)+' s';};
+$('#applyFxPaletteBtn').onclick=()=>applyFxColour($('#fxPrimaryColor').value);
+$('#applyFxAccentBtn').onclick=()=>applyFxColour($('#fxAccentColor').value);
 
+$('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
+$('#playImportedAnimationBtn').onclick=()=>{const clips=selected?(importedClips.get(selected)||[]):[],clip=clips[Number($('#importedAnimation').value)];if(!clip)return toast('Choose an animation clip first.');playAnimationClip(clip.userData?.modelMakerWorldRoot?world:selected,clip);};
+
+function applyFxColour(color){
+  if(!selected)return toast('Select an effect or object first.');
+  let count=0;
+  selected.traverse(object=>{
+    if(!object.isMesh)return;
+    const materials=Array.isArray(object.material)?object.material:[object.material];
+    const next=materials.map(source=>{
+      const mat=source.clone();mat.color.set(color);mat.emissive.set(color);mat.emissiveIntensity=.42;mat.needsUpdate=true;return mat;
+    });
+    object.material=Array.isArray(object.material)?next:next[0];count++;
+  });
+  if(!count)return toast('The selected object has no editable mesh materials.');
+  pushHistory();queueAutosave();toast(`Applied ${color} to ${count} mesh part(s).`);
+}
 // --- Guided whole-body rigging UI ---
 function updateGuidedProgress(){if(!$('#guidedProgress'))return;$('#guidedProgress').textContent=rig.guidedStatus();$('#guidedPlaceBtn').classList.toggle('active',rig.guidedPlacementMode);$('#guidedFrontBtn').classList.toggle('active',rig.guidedPlane==='front');$('#guidedSideBtn').classList.toggle('active',rig.guidedPlane==='side');}
 function refreshGuidedSurfaceOptions(){const sel=$('#guidedSurface');if(!sel)return;const previous=rig.guidedSurfaceUuid||'*';sel.replaceChildren(new Option('All visible mesh surfaces','*'),...rig.listGuidedSurfaces().map((m,i)=>new Option(`${m.name} · mesh ${i+1}`,m.uuid)));sel.value=[...sel.options].some(o=>o.value===previous)?previous:'*';}
