@@ -91,131 +91,136 @@ function buildClassicBlockHuman(style='male',outfit='casual'){
   const g=new THREE.Group();
   g.name=armour?'GYLPH Vanguard · Armoured Human':female?'GYLPH Classic Human · Female':'GYLPH Classic Human · Male';
   const palette=armour?{
-    skin:'#b9825d',hair:'#e2e4df',shirt:'#15233b',pants:'#17243a',boots:'#202734',
-    plate:'#d7dfe8',plateShade:'#8594a4',gold:'#c99a45',face:'#121821',cloth:'#1d3150'
+    skin:'#b9825d',hair:'#e5e8ed',shirt:'#172741',pants:'#17243a',boots:'#202734',
+    plate:'#d7dfe8',plateShade:'#8494a7',gold:'#d2a14c',face:'#101820',eye:'#f3f1e9',cloth:'#203653'
   }:female?{
-    skin:'#d6a17e',hair:'#34251f',shirt:'#b98da7',pants:'#343846',boots:'#292d39',
-    plate:'#d7b6ca',plateShade:'#8b6c85',gold:'#d0a96b',face:'#241d20',cloth:'#87677d'
+    skin:'#d9a17f',hair:'#30211d',shirt:'#b78aa5',pants:'#373847',boots:'#292d39',
+    plate:'#d7b6ca',plateShade:'#916e88',gold:'#d0a96b',face:'#251b20',eye:'#f7f1ed',cloth:'#8b6b83'
   }:{
-    skin:'#b9825d',hair:'#38261d',shirt:'#c4cbd2',pants:'#4a5360',boots:'#29303a',
-    plate:'#d7dfe8',plateShade:'#8594a4',gold:'#c99a45',face:'#17191c',cloth:'#929eaa'
+    skin:'#bd8866',hair:'#38271f',shirt:'#c2cbd4',pants:'#4b5662',boots:'#2a3038',
+    plate:'#d7dfe8',plateShade:'#8594a4',gold:'#c99a45',face:'#17191c',eye:'#f6f2eb',cloth:'#8997a7'
   };
-  const mats={};
+  const mats=new Map();
   const getMat=(color)=>{
-    if(!mats[color])mats[color]=new THREE.MeshStandardMaterial({
-      color:color,roughness:armour?.38:.68,metalness:armour&&[palette.plate,palette.plateShade,palette.gold].includes(color)?.48:.04
-    });
-    return mats[color];
+    if(!mats.has(color))mats.set(color,new THREE.MeshStandardMaterial({
+      color,roughness:armour?.38:.67,
+      metalness:armour&&[palette.plate,palette.plateShade,palette.gold].includes(color)?.42:.035
+    }));
+    return mats.get(color);
   };
-  const add=(name,geometry,color,pos,rot=[0,0,0])=>{
+  const add=(name,geometry,color,pos,rot=[0,0,0],scale=[1,1,1])=>{
     const m=new THREE.Mesh(geometry,getMat(color));
-    m.name=name;m.position.set(pos[0],pos[1],pos[2]);m.rotation.set(rot[0],rot[1],rot[2]);
+    m.name=name;m.position.set(pos[0],pos[1],pos[2]);m.rotation.set(rot[0],rot[1],rot[2]);m.scale.set(...scale);
     m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
   };
-  const soft=(name,size,pos,color,bevel=.055,segments=4,rot=[0,0,0])=>
+  const soft=(name,size,pos,color,bevel=.045,segments=4,rot=[0,0,0])=>
     add(name,new RoundedBoxGeometry(size[0],size[1],size[2],segments,bevel),color,pos,rot);
-  const sphere=(name,scale,pos,color,segments=14)=>{
-    const m=add(name,new THREE.SphereGeometry(1,segments,10),color,pos);
-    m.scale.set(scale[0],scale[1],scale[2]);return m;
-  };
-  const tube=(name,points,radius,color)=>{
-    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
-    return add(name,new THREE.TubeGeometry(curve,18,radius,7,false),color,[0,0,0]);
-  };
+  const sphere=(name,size,pos,color,segments=16)=>
+    add(name,new THREE.SphereGeometry(1,segments,12),color,pos,[0,0,0],size);
+  const tube=(name,points,radius,color)=>
+    add(name,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),20,radius,8,false),color,[0,0,0]);
 
-  // Classic block-avatar proportions: oversized rounded head, broad connected
-  // torso, straight block limbs and clearly separated hands and feet.
-  const torsoW=female?.67:.75,hipW=female?.62:.59,armW=female?.215:.235;
-  const legW=female?.265:.285;
-  soft('Pelvis',[hipW,.25,.36],[0,.99,0],palette.pants,.055);
-  soft('Waistband',[hipW+.025,.075,.375],[0,1.105,0],armour?palette.gold:palette.cloth,.022);
-  soft('Torso_Shirt',[torsoW,.62,.405],[0,1.42,0],armour?palette.shirt:palette.shirt,.065,5);
-  soft('Upper_Chest_Shirt',[torsoW*.985,.24,.416],[0,1.58,.004],palette.shirt,.055,5);
-  soft('Neck',[.19,.15,.19],[0,1.79,0],palette.skin,.045);
+  // R6-inspired silhouette: large head, broad connected torso, straight limbs and block feet.
+  const torsoW=female?.68:.75,hipW=female?.60:.59,armW=female?.235:.25,legW=female?.265:.29;
+  soft('Pelvis',[hipW,.24,.36],[0,1.00,0],palette.pants,.045);
+  soft('Waistband',[hipW+.025,.07,.375],[0,1.105,0],armour?palette.gold:palette.cloth,.018);
+  soft('Torso_Shirt',[torsoW,.62,.405],[0,1.43,0],palette.shirt,.055,5);
+  soft('Upper_Chest_Shirt',[torsoW*.99,.22,.416],[0,1.60,.002],palette.shirt,.045,5);
+  soft('Neck',[.19,.16,.19],[0,1.80,0],palette.skin,.035);
 
-  // Legs have a classic straight R6-like silhouette with rounded corners.
+  if(female&&!armour){
+    // Subtle fitted chest and narrower waist, keeping the classic block-avatar aesthetic.
+    sphere('Chest_Form_Left',[.17,.13,.075],[-.16,1.51,.185],palette.shirt,18);
+    sphere('Chest_Form_Right',[.17,.13,.075],[.16,1.51,.185],palette.shirt,18);
+    soft('Waist_Fit',[.60,.15,.365],[0,1.25,.012],palette.shirt,.045,5);
+  }
+
   for(const side of [-1,1]){
     const tag=side<0?'Left':'Right',x=side*(female?.155:.15);
-    soft(tag+'_UpperLeg',[legW,.43,.32],[x,.79,0],palette.pants,.045);
-    soft(tag+'_LowerLeg',[legW*.97,.43,.31],[x,.365,0],palette.pants,.045);
-    soft(tag+'_Sock_Cuff',[legW*.99,.075,.32],[x,.175,.006],armour?palette.plateShade:palette.cloth,.02);
-    soft(tag+'_Foot',[.32,.17,.46],[x,.09,.075],palette.boots,.055);
-    soft(tag+'_Toe_Cap',[.29,.075,.22],[x,.082,.245],armour?palette.plate:palette.boots,.035);
+    soft(tag+'_UpperLeg',[legW,.43,.32],[x,.79,0],palette.pants,.04);
+    soft(tag+'_Knee_Seam',[legW*.98,.035,.325],[x,.565,.002],palette.cloth,.012);
+    soft(tag+'_LowerLeg',[legW*.97,.43,.31],[x,.345,0],palette.pants,.04);
+    soft(tag+'_Sock_Cuff',[legW*.99,.065,.325],[x,.17,.006],armour?palette.plateShade:palette.cloth,.018);
+    soft(tag+'_Foot',[.33,.17,.46],[x,.085,.075],palette.boots,.05);
+    soft(tag+'_Toe_Cap',[.30,.07,.22],[x,.08,.245],armour?palette.plate:palette.boots,.03);
 
-    // Straight sleeves sit close to the torso like the supplied block-avatar references.
-    soft(tag+'_Shoulder',[armW*1.18,.24,.34],[side*(torsoW*.5+.105),1.60,0],armour?palette.plateShade:palette.shirt,.05);
-    soft(tag+'_UpperArm',[armW,.39,.31],[side*(torsoW*.5+.12),1.285,0],armour?palette.shirt:palette.shirt,.045);
-    soft(tag+'_LowerArm',[armW*.97,.38,.30],[side*(torsoW*.5+.12),.90,0],armour?palette.shirt:palette.skin,.045);
-    soft(tag+'_Wrist_Cuff',[armW*1.06,.095,.315],[side*(torsoW*.5+.12),.715,0],armour?palette.gold:palette.cloth,.025);
-    soft(tag+'_Hand_Palm',[.235,.205,.265],[side*(torsoW*.5+.12),.565,.012],palette.skin,.065);
-    // A visible thumb gives the simple block hand a recognisable curled silhouette.
-    soft(tag+'_Thumb',[.095,.15,.13],[side*(torsoW*.5+.12)-side*.11,.57,.085],palette.skin,.055,4,[0,0,side*.22]);
+    const shoulderX=side*(torsoW*.5+.105);
+    soft(tag+'_Shoulder',[armW*1.22,.23,.34],[shoulderX,1.61,0],armour?palette.plateShade:palette.shirt,.045);
+    soft(tag+'_UpperArm',[armW,.39,.31],[shoulderX,1.30,0],palette.shirt,.04);
+    soft(tag+'_Elbow_Seam',[armW*1.01,.035,.315],[shoulderX,.99,0],palette.cloth,.012);
+    soft(tag+'_LowerArm',[armW*.97,.37,.30],[shoulderX,.80,0],armour?palette.shirt:palette.skin,.04);
+    soft(tag+'_Wrist_Cuff',[armW*1.08,.075,.315],[shoulderX,.605,0],armour?palette.gold:palette.cloth,.018);
+
+    // Open C-grip block hand: palm, curved thumb, and three short finger links.
+    soft(tag+'_Hand_Palm',[.235,.205,.255],[shoulderX,.475,.015],palette.skin,.055);
+    soft(tag+'_Thumb_Base',[.105,.135,.11],[shoulderX-side*.105,.49,.09],palette.skin,.035,4,[0,0,side*.24]);
+    soft(tag+'_Thumb_Tip',[.085,.105,.095],[shoulderX-side*.135,.43,.10],palette.skin,.032,4,[0,0,side*.48]);
+    for(let finger=0;finger<3;finger++){
+      const fy=.55-finger*.055,fx=shoulderX+side*(.105+finger*.006);
+      soft(tag+'_Finger_'+(finger+1)+'_Base',[.075,.105,.085],[fx,fy,.105],palette.skin,.028,4,[0,0,side*.08]);
+      soft(tag+'_Finger_'+(finger+1)+'_Curl',[.075,.085,.085],[fx-side*.025,fy-.07,.11],palette.skin,.026,4,[0,0,side*.48]);
+    }
   }
 
-  // Head is a rounded block with a readable, original face.
-  soft('Head',[.50,.49,.435],[0,2.055,0],palette.skin,.105,6);
-  sphere('Ear_Left',[.07,.105,.06],[-.255,2.045,0],palette.skin);
-  sphere('Ear_Right',[.07,.105,.06],[.255,2.045,0],palette.skin);
-  soft('Nose',[.065,.085,.055],[0,2.01,.235],palette.skin,.025,4);
+  // Oversized rounded head with readable eyes, brows, nose and a curved smile.
+  soft('Head',[.56,.56,.49],[0,2.075,0],palette.skin,.105,6);
+  sphere('Ear_Left',[.065,.105,.07],[-.285,2.065,0],palette.skin,14);
+  sphere('Ear_Right',[.065,.105,.07],[.285,2.065,0],palette.skin,14);
+  soft('Nose',[.065,.085,.055],[0,2.015,.267],palette.skin,.022,4);
   for(const side of [-1,1]){
-    sphere(side<0?'Eye_Left':'Eye_Right',[.027,.034,.015],[side*.105,2.085,.226],palette.face,12);
-    soft(side<0?'Brow_Left':'Brow_Right',[.09,.018,.022],[side*.105,2.137,.228],palette.hair,.009,3,[0,0,side*-.035]);
+    sphere(side<0?'Eye_White_Left':'Eye_White_Right',[.057,.051,.022],[side*.112,2.105,.248],palette.eye,16);
+    sphere(side<0?'Eye_Pupil_Left':'Eye_Pupil_Right',[.021,.034,.013],[side*.112,2.103,.269],palette.face,12);
+    soft(side<0?'Brow_Left':'Brow_Right',[.105,.021,.025],[side*.112,2.17,.25],palette.hair,.01,3,[0,0,side*-.055]);
   }
-  tube('Smile_Mouth',[[-.082,1.966,.226],[-.04,1.949,.239],[.02,1.947,.24],[.075,1.965,.226]],.009,palette.face);
+  tube('Smile_Mouth',[[-.09,1.97,.247],[-.05,1.949,.26],[0,1.945,.262],[.05,1.949,.26],[.09,1.97,.247]],.009,palette.face);
 
-  // Hair is separate geometry so it can later be replaced with a hairstyle asset.
-  sphere('Hair_Cap',[.267,.12,.235],[0,2.305,-.015],palette.hair,16);
+  // Hair is built as separate sculptable pieces, not a flat cap.
+  sphere('Hair_Cap',[.285,.145,.245],[0,2.345,-.012],palette.hair,18);
   if(female){
-    sphere('Hair_Back',[.245,.27,.19],[0,2.12,-.155],palette.hair,14);
+    sphere('Hair_Back',[.255,.34,.205],[0,2.10,-.16],palette.hair,16);
     for(const side of [-1,1]){
-      soft(side<0?'Hair_Side_Left':'Hair_Side_Right',[.105,.38,.16],[side*.218,2.09,-.005],palette.hair,.065,4,[0,0,side*-.055]);
-      soft(side<0?'Hair_Front_Left':'Hair_Front_Right',[.16,.12,.065],[side*.105,2.235,.205],palette.hair,.035,4,[0,0,side*-.16]);
+      soft(side<0?'Hair_Side_Left':'Hair_Side_Right',[.115,.43,.17],[side*.235,2.08,-.005],palette.hair,.055,5,[0,0,side*-.045]);
+      soft(side<0?'Hair_Front_Left':'Hair_Front_Right',[.17,.13,.07],[side*.10,2.255,.215],palette.hair,.035,4,[0,0,side*-.13]);
     }
+    soft('Hair_Braid_Base',[.12,.21,.12],[0,1.94,-.255],palette.hair,.045);
+    for(let i=0;i<4;i++)sphere('Hair_Braid_Link_'+(i+1),[.065,.07,.07],[0,1.83-i*.105,-.26],palette.hair,12);
   }else{
-    soft('Hair_Swept_Front',[.35,.105,.105],[0,2.255,.16],palette.hair,.045,4,[-.16,0,0]);
-    for(let i=0;i<5;i++){
-      const x=(i-2)*.075;
-      soft('Hair_Lock_'+(i+1),[.10,.18,.10],[x,2.31,.08-Math.abs(i-2)*.016],palette.hair,.04,4,[0,0,(i-2)*-.13]);
+    soft('Hair_Swept_Front',[.39,.12,.115],[0,2.285,.16],palette.hair,.045,5,[-.16,0,0]);
+    for(let i=0;i<7;i++){
+      const x=(i-3)*.065;
+      soft('Hair_Lock_'+(i+1),[.105,.17+(i%2)*.035,.115],[x,2.345,.075-Math.abs(i-3)*.013],palette.hair,.04,4,[0,0,(i-3)*-.11]);
     }
-    soft('Hair_Sideburn_Left',[.065,.16,.12],[-.225,2.16,.03],palette.hair,.03);
-    soft('Hair_Sideburn_Right',[.065,.16,.12],[.225,2.16,.03],palette.hair,.03);
+    soft('Hair_Sideburn_Left',[.07,.17,.13],[-.255,2.15,.025],palette.hair,.03);
+    soft('Hair_Sideburn_Right',[.07,.17,.13],[.255,2.15,.025],palette.hair,.03);
   }
 
-  // Casual clothing details create visible seams without cluttering the silhouette.
   if(!armour){
-    soft('Collar',[.23,.085,.035],[0,1.735,.205],palette.cloth,.025);
-    soft('Shirt_Hem',[torsoW+.012,.045,.415],[0,1.125,.002],palette.cloth,.018);
-    soft('Belt_Buckle',[.105,.09,.035],[0,1.105,.198],palette.gold,.015);
-    soft('Trouser_Seam',[.018,.48,.012],[0,.76,.165],palette.cloth,.006);
-    if(female){
-      soft('Chest_Fit_Panel',[.50,.28,.025],[0,1.50,.214],palette.shirt,.018,5);
-      soft('Waist_Seam',[.48,.035,.024],[0,1.20,.208],palette.cloth,.01);
-      soft('Hair_Tie',[.09,.09,.08],[0,2.11,-.19],palette.gold,.025);
-    }
+    soft('Collar',[.24,.075,.035],[0,1.755,.208],palette.cloth,.02);
+    soft('Shirt_Hem',[torsoW+.015,.04,.415],[0,1.125,.002],palette.cloth,.014);
+    soft('Belt_Buckle',[.105,.085,.035],[0,1.105,.198],palette.gold,.014);
+    soft('Trouser_Seam',[.018,.49,.012],[0,.76,.165],palette.cloth,.006);
   }else{
-    // Layered original Vanguard armour: chest plate, pauldrons, bracers,
-    // belt, thigh plates, knee guards, greaves and a short front/back tabard.
-    soft('Chest_Armour_Base',[.62,.40,.065],[0,1.46,.225],palette.plate,.075,5);
-    soft('Chest_Armour_Centre',[.23,.31,.045],[0,1.48,.272],palette.plateShade,.05);
-    soft('Chest_Crest',[.12,.17,.035],[0,1.49,.306],palette.gold,.028);
-    soft('Shoulder_Plate_Left',[.29,.22,.35],[-.45,1.63,0],palette.plate,.07);
-    soft('Shoulder_Plate_Right',[.29,.22,.35],[.45,1.63,0],palette.plate,.07);
-    soft('Arm_Guard_Left',[.255,.21,.34],[-.49,.93,.035],palette.plate,.055);
-    soft('Arm_Guard_Right',[.255,.21,.34],[.49,.93,.035],palette.plate,.055);
-    soft('Belt_Gold',[.61,.10,.395],[0,1.105,.012],palette.gold,.025);
-    soft('Front_Tabard',[.35,.37,.045],[0,.79,.205],palette.cloth,.035);
-    soft('Back_Tabard',[.36,.36,.045],[0,.79,-.205],palette.cloth,.035);
-    soft('Thigh_Plate_Left',[.30,.18,.35],[-.155,.80,.035],palette.plateShade,.045);
-    soft('Thigh_Plate_Right',[.30,.18,.35],[.155,.80,.035],palette.plateShade,.045);
-    soft('Knee_Guard_Left',[.28,.15,.34],[-.155,.57,.12],palette.plate,.045);
-    soft('Knee_Guard_Right',[.28,.15,.34],[.155,.57,.12],palette.plate,.045);
-    soft('Shin_Guard_Left',[.27,.24,.34],[-.155,.35,.06],palette.plateShade,.045);
-    soft('Shin_Guard_Right',[.27,.24,.34],[.155,.35,.06],palette.plateShade,.045);
-    soft('Boot_Trim_Left',[.33,.055,.47],[-.155,.16,.075],palette.gold,.018);
-    soft('Boot_Trim_Right',[.33,.055,.47],[.155,.16,.075],palette.gold,.018);
-    soft('Neck_Guard',[.25,.12,.24],[0,1.77,.005],palette.plateShade,.035);
-    soft('Hair_Ponytail',[.13,.34,.14],[0,2.02,-.24],palette.hair,.06);
-    for(let i=0;i<4;i++)sphere('Ponytail_Bead_'+(i+1),[.055,.045,.052],[0,2.16-i*.08,-.235],palette.gold,10);
+    soft('Chest_Armour_Base',[.62,.40,.065],[0,1.46,.225],palette.plate,.07,5);
+    soft('Chest_Armour_Centre',[.23,.31,.045],[0,1.48,.272],palette.plateShade,.045,5);
+    soft('Chest_Crest',[.12,.17,.035],[0,1.49,.306],palette.gold,.025);
+    soft('Shoulder_Plate_Left',[.30,.23,.35],[-.46,1.64,0],palette.plate,.065);
+    soft('Shoulder_Plate_Right',[.30,.23,.35],[.46,1.64,0],palette.plate,.065);
+    soft('Arm_Guard_Left',[.255,.22,.34],[-.50,.80,.04],palette.plate,.05);
+    soft('Arm_Guard_Right',[.255,.22,.34],[.50,.80,.04],palette.plate,.05);
+    soft('Belt_Gold',[.61,.10,.395],[0,1.105,.012],palette.gold,.02);
+    soft('Front_Tabard',[.35,.37,.045],[0,.79,.205],palette.cloth,.03);
+    soft('Back_Tabard',[.36,.36,.045],[0,.79,-.205],palette.cloth,.03);
+    soft('Thigh_Plate_Left',[.30,.18,.35],[-.155,.80,.035],palette.plateShade,.04);
+    soft('Thigh_Plate_Right',[.30,.18,.35],[.155,.80,.035],palette.plateShade,.04);
+    soft('Knee_Guard_Left',[.28,.15,.34],[-.155,.56,.12],palette.plate,.04);
+    soft('Knee_Guard_Right',[.28,.15,.34],[.155,.56,.12],palette.plate,.04);
+    soft('Shin_Guard_Left',[.27,.24,.34],[-.155,.34,.06],palette.plateShade,.04);
+    soft('Shin_Guard_Right',[.27,.24,.34],[.155,.34,.06],palette.plateShade,.04);
+    soft('Boot_Trim_Left',[.33,.055,.47],[-.155,.16,.075],palette.gold,.016);
+    soft('Boot_Trim_Right',[.33,.055,.47],[.155,.16,.075],palette.gold,.016);
+    soft('Neck_Guard',[.25,.12,.24],[0,1.77,.005],palette.plateShade,.03);
+    soft('Hair_Ponytail',[.14,.34,.15],[0,2.02,-.25],palette.hair,.055);
+    for(let i=0;i<4;i++)sphere('Ponytail_Bead_'+(i+1),[.055,.045,.052],[0,2.16-i*.08,-.245],palette.gold,10);
   }
 
   g.userData.modelMakerObject=true;
@@ -223,7 +228,8 @@ function buildClassicBlockHuman(style='male',outfit='casual'){
   g.userData.gylphCharacterStyle=style;
   g.userData.gylphOutfit=outfit;
   g.userData.rigPreferredPreset='gylphBlock';
-  g.userData.modelMakerBodyStyle='classic-block';
+  g.userData.modelMakerBodyStyle='classic-r6-block';
+  g.userData.modelMakerCharacterVersion=2;
   return g;
 }
 function buildGylphBlockCharacter(){return buildClassicBlockHuman('male','casual');}
@@ -251,7 +257,7 @@ function updateBoneLabelPosition(){
 function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
 function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
 function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;if(rig.model!==selected){rig.setModel(selected);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}
-  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();}
+  refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();if(selected?.userData?.modelMakerAnimationDraft?.keys?.length>=2){try{buildAnimationDraftClip({quiet:true});}catch(error){console.warn('Could not rebuild saved animation draft:',error);}}}
 function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.guidedPlacementMode?'Place landmark':rig.guidedTracing?'Body trace':rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
 function boneAnatomyInfo(name){
@@ -380,7 +386,7 @@ $('#cameraMenuBtn').onclick=()=>$('#cameraMenu').classList.toggle('hidden');
 let currentCameraView='perspective';
 function setCameraView(view){const c=orbit.target.clone(),distance=Math.max(3,camera.position.distanceTo(c));currentCameraView=view;switch(view){case'front':camera.position.set(c.x,c.y,c.z+distance);rig.setGuidedPlane('front');break;case'side':camera.position.set(c.x+distance,c.y,c.z);rig.setGuidedPlane('side');break;case'top':camera.position.set(c.x,c.y+distance,c.z+.001);break;default:camera.position.set(c.x+distance*.65,c.y+distance*.48,c.z+distance*.75);rig.setGuidedPlane('perspective');}camera.lookAt(c);orbit.update();$('#cameraMenu').classList.add('hidden');if(typeof updateGuidedProgress==='function')updateGuidedProgress();}
 $$('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
-function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};$('#panelTitle').textContent=titles[name][0];$('#panelSubtitle').textContent=titles[name][1];$('#inspector').classList.add('open');}
+function openPanel(name){if(weightPaintMode!=='off')setWeightPaintMode('off');$$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));$$('[data-open-panel]').forEach(b=>b.classList.toggle('active',b.dataset.openPanel===name));const titles={create:['Create','Build something from the ground up'],object:['Object','Transform, sculpt and inspect'],rig:['Rigging studio','Skeletons, fingers and skin weights'],animation:['Animation studio','Keyframes, motion presets and editable effects'],material:['Materials','Surface and studio lighting'],ai:['AI 3D generation','Turn a reference image into a mesh'],project:['Project & export','Save, recover and export your work']};const title=titles[name]||titles.create;$('#panelTitle').textContent=title[0];$('#panelSubtitle').textContent=title[1];$('#inspector').classList.add('open');}
 function collapsePanelForViewportGesture(){if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');}
 $$('[data-open-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.openPanel));$('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');$('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclick=()=>$('#helpDialog').close();
@@ -420,54 +426,68 @@ function makeFxPreset(kind){
   const config={
     bladeSlash:{name:'FX_BladeSlash',duration:.62},
     impactBurst:{name:'FX_ImpactBurst',duration:.82},
-    groundSlam:{name:'FX_GroundSlam',duration:.9}
+    groundSlam:{name:'FX_GroundSlam',duration:.9},
+    beamAttack:{name:'FX_BeamAttack',duration:.72},
+    energyOrb:{name:'FX_EnergyOrb',duration:1.05},
+    novaExplosion:{name:'FX_NovaExplosion',duration:.95}
   }[kind];
-  if(!config)throw new Error('Choose a supported FX preset.');
+  if(!config)throw new Error('Choose a supported effect preset.');
+  const main=$('#fxPrimaryColor')?.value||'#8d5cff';
+  const accent=$('#fxAccentColor')?.value||'#ffbd5a';
+  const glow=new THREE.Color(main).lerp(new THREE.Color('#ffffff'),.42).getStyle();
   const group=new THREE.Group();group.name=config.name;
   const tracks=[];
-  const addPart=(name,geometry,color,position,rotation,scale,delta)=>{
+  const addPart=(name,geometry,color,position,rotation=[0,0,0],scale=[1,1,1],delta=[0,0,0,0,0,0])=>{
     const part=mesh(geometry,color,name);
-    const mat=part.material;
-    mat.emissive=new THREE.Color(color);
-    mat.emissiveIntensity=.65;
-    mat.roughness=.28;
-    part.position.set(...position);
-    part.rotation.set(...rotation);
-    part.scale.set(...scale);
-    group.add(part);
+    const mat=part.material;mat.emissive=new THREE.Color(color);mat.emissiveIntensity=.68;mat.roughness=.28;
+    part.position.set(...position);part.rotation.set(...rotation);part.scale.set(...scale);group.add(part);
     const end=[position[0]+delta[0],position[1]+delta[1],position[2]+delta[2]];
     const q0=part.quaternion.clone();
     const q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0]+delta[3],rotation[1]+delta[4],rotation[2]+delta[5]));
-    tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,[0,config.duration*.42,config.duration],[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
-    const qValues=[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w];
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,[0,config.duration*.42,config.duration],[...qValues.slice(0,4),...qValues.slice(4,8),...qValues.slice(8,12)]));
+    const times=[0,config.duration*.42,config.duration];
+    tracks.push(new THREE.VectorKeyframeTrack(`${name}.position`,times,[...position,...position.map((v,i)=>v+(end[i]-v)*.55),...end]));
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`,times,[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q1.x,q1.y,q1.z,q1.w]));
     tracks.push(new THREE.VectorKeyframeTrack(`${name}.scale`,[0,config.duration*.72,config.duration],[...scale,scale[0]*.58,scale[1]*.58,scale[2]*.58,.001,.001,.001]));
     return part;
   };
 
   if(kind==='bladeSlash'){
-    for(let i=0;i<5;i++){
-      const t=i/4;
-      addPart(`SlashBlade_${i+1}`,new THREE.BoxGeometry(.62-t*.12,.035,.075),i%2?'#8c43ed':'#ed315f',
-        [(t-.5)*.72,.08+Math.sin(t*Math.PI)*.15,.08],
-        [0,0,(t-.5)*.72],[1,1,1],[(t-.5)*.3,.12,0,0,0,(t-.5)*.35]);
+    for(let i=0;i<6;i++){
+      const t=i/5;
+      addPart(`SlashTrail_${i+1}`,new RoundedBoxGeometry(.66-t*.12,.045,.07,2,.018),i%2?accent:main,
+        [(t-.5)*.78,.08+Math.sin(t*Math.PI)*.18,.08],[0,0,(t-.5)*.68],[1,1,1],[(t-.5)*.34,.13,0,0,0,(t-.5)*.55]);
     }
-    addPart('SlashFlash',new THREE.SphereGeometry(.12,10,8),'#f7b7ff',[0,.08,.04],[0,0,0],[1,1,1],[0,.14,0,0,0,0]);
-  }else if(kind==='impactBurst'){
-    addPart('ImpactCore',new THREE.IcosahedronGeometry(.17,1),'#f4d5ff',[0,0,0],[0,0,0],[1,1,1],[0,.2,0,0,0,0]);
-    for(let i=0;i<10;i++){
-      const a=i/10*Math.PI*2,spread=.72+(i%3)*.16;
-      addPart(`ImpactShard_${i+1}`,new THREE.ConeGeometry(.09,.42+(i%2)*.1,5),i%2?'#a23cf0':'#f2386c',
+    addPart('SlashFlash',new THREE.SphereGeometry(.13,12,10),glow,[0,.08,.04],[0,0,0],[1,1,1],[0,.15,0,0,0,0]);
+  }else if(kind==='impactBurst'||kind==='novaExplosion'){
+    const count=kind==='novaExplosion'?18:10;
+    addPart('ImpactCore',new THREE.IcosahedronGeometry(kind==='novaExplosion'?.24:.17,1),glow,[0,0,0],[0,0,0],[1,1,1],[0,.2,0,0,0,0]);
+    for(let i=0;i<count;i++){
+      const a=i/count*Math.PI*2,spread=(kind==='novaExplosion'?1.05:.72)+(i%3)*.16;
+      addPart(`ImpactShard_${i+1}`,new THREE.ConeGeometry(.08,.36+(i%2)*.14,5),i%2?accent:main,
         [Math.cos(a)*.12,Math.sin(a)*.12,.02],[Math.PI/2,0,a],[1,1,1],
         [Math.cos(a)*spread,Math.sin(a)*spread,.12,Math.cos(a)*.3,Math.sin(a)*.3,1.3]);
     }
-  }else{
-    addPart('ShockwaveRing',new THREE.TorusGeometry(.42,.035,6,28),'#9b55ed',[0,.02,0],[Math.PI/2,0,0],[1,1,1],[0,0,0,0,0,0]);
-    for(let i=0;i<8;i++){
-      const a=i/8*Math.PI*2;
-      addPart(`GroundShard_${i+1}`,new THREE.ConeGeometry(.1,.4+(i%2)*.12,5),i%2?'#ef3c69':'#9142ec',
+    const ring=addPart('ImpactRing',new THREE.TorusGeometry(.34,.035,6,28),accent,[0,0,0],[0,0,0],[.3,.3,.3],[0,0,0,0,0,0]);
+    ring.rotation.x=Math.PI/2;
+  }else if(kind==='groundSlam'){
+    const ring=addPart('ShockwaveRing',new THREE.TorusGeometry(.42,.04,7,36),main,[0,.02,0],[Math.PI/2,0,0],[.25,.25,.25],[0,0,0,0,0,0]);
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI*2;
+      addPart(`GroundShard_${i+1}`,new THREE.ConeGeometry(.1,.4+(i%2)*.12,5),i%2?accent:main,
         [Math.cos(a)*.34,.08,Math.sin(a)*.34],[0,0,-a],[1,1,1],
         [Math.cos(a)*.7,.48,Math.sin(a)*.7,0,0,(i%2?1:-1)*1.2]);
+    }
+  }else if(kind==='beamAttack'){
+    addPart('BeamOuter',new THREE.CylinderGeometry(.13,.22,2.7,10,1,true),main,[0,0,-1.35],[Math.PI/2,0,0],[1,1,1],[0,0,-1.0,0,0,0]);
+    addPart('BeamCore',new THREE.CylinderGeometry(.055,.10,2.62,8,1,true),glow,[0,0,-1.32],[Math.PI/2,0,0],[1,1,1],[0,0,-1.0,0,0,0]);
+    addPart('BeamMuzzle',new THREE.TorusGeometry(.27,.04,7,24),accent,[0,0,-.12],[Math.PI/2,0,0],[.45,.45,.45],[0,0,-.2,0,0,0]);
+    addPart('BeamEnd',new THREE.SphereGeometry(.2,12,10),glow,[0,0,-2.65],[0,0,0],[1,1,1],[0,0,-.7,0,0,0]);
+  }else if(kind==='energyOrb'){
+    addPart('OrbCore',new THREE.IcosahedronGeometry(.28,2),main,[0,0,0],[0,0,0],[.15,.15,.15],[0,0,0,0,Math.PI*2,0]);
+    addPart('OrbGlow',new THREE.SphereGeometry(.34,16,12),glow,[0,0,0],[0,0,0],[.1,.1,.1],[0,0,0,0,Math.PI,0]);
+    for(let i=0;i<3;i++){
+      const ring=addPart(`OrbRing_${i+1}`,new THREE.TorusGeometry(.43+i*.08,.025,6,28),i%2?accent:main,[0,0,0],[Math.PI/2+i*.45,0,i*.7],[.35,.35,.35],[0,0,0,Math.PI*.5,Math.PI,Math.PI]);
+      ring.material.emissiveIntensity=.9;
     }
   }
 
@@ -475,14 +495,98 @@ function makeFxPreset(kind){
   registerObject(group,config.name);
   importedClips.set(group,[clip]);
   refreshImportedAnimations();
-  toast(`${config.name} created. Preview it, then export GLB to keep its animation.`);
+  toast(`${config.name} created. Use Object/Material to adjust its parts and colours, then export GLB.`);
   playAnimationClip(group,clip);
   return group;
 }
 
 // --- Animation preview and imported animation clips ---
-function refreshImportedAnimations(){const sel=$('#importedAnimation');if(!sel)return;const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}
-function playAnimationClip(root,clip){if(!root||!clip)return;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();const looping=['Idle','Walk','Sprint'].includes(clip.name);action.setLoop(looping?THREE.LoopRepeat:THREE.LoopOnce,looping?Infinity:1);action.clampWhenFinished=!looping;action.play();toast(`Playing ${clip.name||'animation'}${looping?' (loop)':' (one-shot)'}.`);}
+function refreshImportedAnimations(){const sel=$('#importedAnimation');if(sel){const clips=selected?(importedClips.get(selected)||[]):[];sel.replaceChildren(new Option(clips.length?'Choose an animation…':'No imported clips',''),...clips.map((c,i)=>new Option(c.name||`Animation ${i+1}`,String(i))));}refreshAnimationDraftUI();}
+function playAnimationClip(root,clip){if(!root||!clip)return null;stopAnimation(false);activeMixer=new THREE.AnimationMixer(root);activeAnimationRoot=root;const action=activeMixer.clipAction(clip);action.reset();const looping=['Idle','Walk','Sprint'].includes(clip.name)||!!clip.userData?.modelMakerLoop;action.setLoop(looping?THREE.LoopRepeat:THREE.LoopOnce,looping?Infinity:1);action.clampWhenFinished=!looping;action.play();toast(`Playing ${clip.name||'animation'}${looping?' (loop)':' (one-shot)'}.`);return action;}
+let animationDraftObjectUuid=null;
+function getAnimationDraft(){
+  if(!selected)throw new Error('Select a character or object first.');
+  let draft=selected.userData.modelMakerAnimationDraft;
+  if(!draft||draft.version!==1){
+    draft={version:1,name:'My_Animation',duration:2,keys:[]};
+    selected.userData.modelMakerAnimationDraft=draft;
+  }
+  animationDraftObjectUuid=selected.uuid;
+  return draft;
+}
+function refreshAnimationDraftUI(){
+  const status=$('#animationDraftStatus'),list=$('#animationKeyList');
+  if(!status||!list)return;
+  if(!selected){status.textContent='Select an object or character. Move, rotate or scale it, then add a keyframe at the current time.';list.innerHTML='<span class="small-muted">No keyframes yet.</span>';return;}
+  const draft=selected.userData.modelMakerAnimationDraft||{version:1,name:'My_Animation',duration:2,keys:[]};
+  if($('#animationClipName')&&document.activeElement!==$('#animationClipName'))$('#animationClipName').value=draft.name||'My_Animation';
+  if($('#animationDuration')&&document.activeElement!==$('#animationDuration'))$('#animationDuration').value=Number(draft.duration||2).toFixed(1);
+  const duration=Math.max(.1,Number(draft.duration)||2);
+  const slider=$('#animationPlayhead');slider.max=String(duration);
+  const time=Math.min(duration,Number(slider.value)||0);slider.value=String(time);
+  $('#animationTimeLabel').value=time.toFixed(2)+' s';
+  status.textContent=`${selected.name||'Selected object'} · ${draft.keys?.length||0} keyframe(s) · ${duration.toFixed(1)} seconds`;
+  list.replaceChildren();
+  const keys=[...(draft.keys||[])].sort((a,b)=>a.time-b.time);
+  if(!keys.length){list.innerHTML='<span class="small-muted">No keyframes yet. Add a key at 0s, transform the object, then add another later.</span>';return;}
+  keys.forEach((key,index)=>{
+    const row=document.createElement('div');row.className='animation-key-row';
+    const time=document.createElement('strong');time.textContent=key.time.toFixed(2)+' s';
+    const detail=document.createElement('span');detail.textContent=`Key ${index+1} · ${key.position.map(v=>v.toFixed(2)).join(', ')}`;
+    const jump=document.createElement('button');jump.textContent='Go';jump.onclick=()=>{$('#animationPlayhead').value=String(key.time);scrubAnimationDraft(key.time);};
+    row.append(time,detail,jump);list.append(row);
+  });
+}
+function scrubAnimationDraft(time){
+  if(!selected)return;
+  const draft=selected.userData.modelMakerAnimationDraft;
+  if(!draft?.keys?.length)return;
+  stopAnimation(false);
+  const keys=[...draft.keys].sort((a,b)=>a.time-b.time);
+  let a=keys[0],b=keys[keys.length-1];
+  for(let i=0;i<keys.length-1;i++)if(time>=keys[i].time&&time<=keys[i+1].time){a=keys[i];b=keys[i+1];break;}
+  const span=Math.max(0.0001,b.time-a.time),t=THREE.MathUtils.clamp((time-a.time)/span,0,1);
+  const mix=(left,right)=>left.map((v,i)=>THREE.MathUtils.lerp(v,right[i],t));
+  selected.position.fromArray(mix(a.position,b.position));
+  selected.quaternion.fromArray(a.quaternion).slerp(new THREE.Quaternion().fromArray(b.quaternion),t);
+  selected.scale.fromArray(mix(a.scale,b.scale));
+  selected.updateMatrixWorld(true);updateTransformFields();
+  $('#animationTimeLabel').value=time.toFixed(2)+' s';
+}
+function addAnimationKeyframe(){
+  const draft=getAnimationDraft(),time=THREE.MathUtils.clamp(Number($('#animationPlayhead').value)||0,0,Math.max(.1,Number($('#animationDuration').value)||2));
+  const key={time,position:selected.position.toArray(),quaternion:selected.quaternion.toArray(),scale:selected.scale.toArray()};
+  const existing=draft.keys.findIndex(k=>Math.abs(k.time-time)<.015);
+  if(existing>=0)draft.keys[existing]=key;else draft.keys.push(key);
+  draft.keys.sort((a,b)=>a.time-b.time);draft.name=$('#animationClipName').value.trim()||'My_Animation';draft.duration=Math.max(.1,Number($('#animationDuration').value)||2);
+  selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();
+  toast(existing>=0?'Keyframe updated.':'Keyframe added.');
+}
+function buildAnimationDraftClip({quiet=false}={}){
+  const draft=getAnimationDraft(),keys=[...draft.keys].sort((a,b)=>a.time-b.time);
+  if(keys.length<2)throw new Error('Add at least two keyframes at different times first.');
+  const duration=Math.max(Number(draft.duration)||2,keys[keys.length-1].time,.1);
+  const times=keys.map(k=>k.time);
+  const trackPrefix=selected.name||'Object';
+  const tracks=[
+    new THREE.VectorKeyframeTrack(`${trackPrefix}.position`,times,keys.flatMap(k=>k.position)),
+    new THREE.QuaternionKeyframeTrack(`${trackPrefix}.quaternion`,times,keys.flatMap(k=>k.quaternion)),
+    new THREE.VectorKeyframeTrack(`${trackPrefix}.scale`,times,keys.flatMap(k=>k.scale))
+  ];
+  const clipName=(draft.name||'My_Animation').replace(/[^a-zA-Z0-9 _-]/g,'_').replace(/\s+/g,'_').slice(0,48)||'My_Animation';
+  const clip=new THREE.AnimationClip(clipName,duration,tracks);
+  clip.userData={...(clip.userData||{}),modelMakerWorldRoot:true};
+  const existing=importedClips.get(selected)||[];
+  importedClips.set(selected,[...existing.filter(item=>item.name!==clipName),clip]);
+  refreshImportedAnimations();$('#importedAnimation').value=String((importedClips.get(selected)||[]).findIndex(item=>item.name===clipName));
+  draft.name=clipName;draft.duration=duration;selected.userData.modelMakerAnimationDraft=draft;
+  pushHistory();queueAutosave();if(!quiet)toast(`${clipName} saved with ${keys.length} keyframes. Export GLB to keep it.`);
+  return clip;
+}
+function playAnimationDraft(){
+  const clip=buildAnimationDraftClip();
+  playAnimationClip(world,clip);
+}
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
 function makeRigClip(name){
   if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');
@@ -510,14 +614,16 @@ function makeRigClip(name){
     const t=[0,.5,1,1.5,2];
     qTrack(['Spine'],'x',[0,.012,0,-.012,0],t);
     qTrack(['Head'],'z',[0,.012,0,-.012,0],t);
-  }else if(name==='Walk'){
-    const t=[0,.55,1.1];
-    qTrack(L('UpperLeg'),'x',[.34,-.34,.34],t);
-    qTrack(R('UpperLeg'),'x',[-.34,.34,-.34],t);
-    qTrack(L('LowerLeg'),'x',[0,.48,0],t);
-    qTrack(R('LowerLeg'),'x',[.48,0,.48],t);
-    qTrack(['LeftShoulder'],'x',[-.28,.28,-.28],t);
-    qTrack(['RightShoulder'],'x',[.28,-.28,.28],t);
+  }else if(name==='Walk'||name==='Sprint'){
+    const sprint=name==='Sprint',stride=sprint ? .52 : .34,arm=sprint ? .42 : .27;
+    const t=sprint?[0,.32,.64]:[0,.55,1.1];
+    qTrack(L('UpperLeg'),'x',[stride,-stride,stride],t);
+    qTrack(R('UpperLeg'),'x',[-stride,stride,-stride],t);
+    qTrack(L('LowerLeg'),'x',[0,sprint ? .66 : .46,0],t);
+    qTrack(R('LowerLeg'),'x',[sprint?.66:.46,0,sprint?.66:.46],t);
+    qTrack(['LeftShoulder'],'x',[-arm,arm,-arm],t);
+    qTrack(['RightShoulder'],'x',[arm,-arm,arm],t);
+    qTrack(['Spine'],'x',sprint?[-.12,-.12,-.12]:[-.045,-.045,-.045],t);
   }else if(name==='Wave'){
     const t=[0,.35,.75,1.15,1.6];
     qTrack(['RightShoulder'],'z',[0,-.72,-.72,-.72,0],t);
@@ -576,7 +682,7 @@ function makeRigClip(name){
   }
 
   if(!tracks.length)throw new Error(`The ${name} preview does not match this rig preset.`);
-  const durations={Idle:2,Walk:1.1,Wave:1.6,Jump:.75,Fall:1.4,Land:.9,Landing:.9,Slash:.65,Dash:.5,Hit:.4,Cast:.9};
+  const durations={Idle:2,Walk:1.1,Sprint:.64,Wave:1.6,Jump:.75,Fall:1.4,Land:.9,Landing:.9,Slash:.65,Dash:.5,Hit:.4,Cast:.9};
   const clip=new THREE.AnimationClip(name,durations[name]||1,tracks);
   // Keep generated clips in the same collection consumed by GLB export.
   const existing=importedClips.get(selected)||[];
@@ -589,9 +695,34 @@ function makeRigClip(name){
   return clip;
 }
 $$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
-$('#stopAnimationBtn').onclick=()=>{stopAnimation(true);toast('Animation stopped and rest pose restored.');};
-$('#playImportedAnimationBtn').onclick=()=>{const clips=selected?(importedClips.get(selected)||[]):[],clip=clips[Number($('#importedAnimation').value)];if(!clip)return toast('Choose an imported animation clip first.');playAnimationClip(selected,clip);};
+$('#addAnimationKeyBtn').onclick=()=>{try{addAnimationKeyframe();}catch(e){toast(e.message);}};
+$('#removeAnimationKeyBtn').onclick=()=>{try{const draft=getAnimationDraft(),time=Number($('#animationPlayhead').value)||0;if(!draft.keys.length)throw new Error('There are no keyframes to remove.');let index=0;for(let i=1;i<draft.keys.length;i++)if(Math.abs(draft.keys[i].time-time)<Math.abs(draft.keys[index].time-time))index=i;draft.keys.splice(index,1);selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Nearest keyframe removed.');}catch(e){toast(e.message);}};
+$('#clearAnimationKeysBtn').onclick=()=>{try{const draft=getAnimationDraft();draft.keys=[];selected.userData.modelMakerAnimationDraft=draft;stopAnimation(false);pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Animation keyframes cleared.');}catch(e){toast(e.message);}};
+$('#buildAnimationClipBtn').onclick=()=>{try{buildAnimationDraftClip();}catch(e){toast(e.message);}};
+$('#playTimelineBtn').onclick=()=>{try{playAnimationDraft();}catch(e){toast(e.message);}};
+$('#animationClipName').onchange=()=>{if(!selected)return;const draft=getAnimationDraft();draft.name=$('#animationClipName').value.trim()||'My_Animation';selected.userData.modelMakerAnimationDraft=draft;queueAutosave();refreshAnimationDraftUI();};
+$('#animationDuration').onchange=()=>{if(!selected)return;const draft=getAnimationDraft();draft.duration=Math.max(.1,Math.min(30,Number($('#animationDuration').value)||2));$('#animationPlayhead').max=String(draft.duration);if(Number($('#animationPlayhead').value)>draft.duration)$('#animationPlayhead').value=String(draft.duration);selected.userData.modelMakerAnimationDraft=draft;queueAutosave();refreshAnimationDraftUI();};
+$('#animationPlayhead').oninput=e=>{const time=Number(e.target.value)||0;scrubAnimationDraft(time);$('#animationTimeLabel').value=time.toFixed(2)+' s';};
+$('#applyFxPaletteBtn').onclick=()=>applyFxColour($('#fxPrimaryColor').value);
+$('#applyFxAccentBtn').onclick=()=>applyFxColour($('#fxAccentColor').value);
 
+$('#stopAnimationBtn').onclick=()=>{stopAnimation(true);const keys=selected?.userData?.modelMakerAnimationDraft?.keys||[];if(keys.length){const first=[...keys].sort((a,b)=>a.time-b.time)[0];selected.position.fromArray(first.position);selected.quaternion.fromArray(first.quaternion);selected.scale.fromArray(first.scale);selected.updateMatrixWorld(true);updateTransformFields();}toast('Animation stopped and the first saved pose restored.');};
+$('#playImportedAnimationBtn').onclick=()=>{const clips=selected?(importedClips.get(selected)||[]):[],clip=clips[Number($('#importedAnimation').value)];if(!clip)return toast('Choose an animation clip first.');playAnimationClip(clip.userData?.modelMakerWorldRoot?world:selected,clip);};
+
+function applyFxColour(color){
+  if(!selected)return toast('Select an effect or object first.');
+  let count=0;
+  selected.traverse(object=>{
+    if(!object.isMesh)return;
+    const materials=Array.isArray(object.material)?object.material:[object.material];
+    const next=materials.map(source=>{
+      const mat=source.clone();if(mat.color)mat.color.set(color);if(mat.emissive){mat.emissive.set(color);mat.emissiveIntensity=.42;}mat.needsUpdate=true;return mat;
+    });
+    object.material=Array.isArray(object.material)?next:next[0];count++;
+  });
+  if(!count)return toast('The selected object has no editable mesh materials.');
+  pushHistory();queueAutosave();toast(`Applied ${color} to ${count} mesh part(s).`);
+}
 // --- Guided whole-body rigging UI ---
 function updateGuidedProgress(){if(!$('#guidedProgress'))return;$('#guidedProgress').textContent=rig.guidedStatus();$('#guidedPlaceBtn').classList.toggle('active',rig.guidedPlacementMode);$('#guidedFrontBtn').classList.toggle('active',rig.guidedPlane==='front');$('#guidedSideBtn').classList.toggle('active',rig.guidedPlane==='side');}
 function refreshGuidedSurfaceOptions(){const sel=$('#guidedSurface');if(!sel)return;const previous=rig.guidedSurfaceUuid||'*';sel.replaceChildren(new Option('All visible mesh surfaces','*'),...rig.listGuidedSurfaces().map((m,i)=>new Option(`${m.name} · mesh ${i+1}`,m.uuid)));sel.value=[...sel.options].some(o=>o.value===previous)?previous:'*';}
@@ -641,9 +772,39 @@ function animate(now){requestAnimationFrame(animate);const delta=Math.min(animat
 requestAnimationFrame(animate);
 
 // --- Add buttons and initial project recovery ---
-$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
-$('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
-$('[data-kit]').forEach(b=>b.onclick=()=>{const obj=buildKit(b.dataset.kit);obj.position.y=0;if(obj.userData.rigPreferredPreset){$('#rigPreset').value=obj.userData.rigPreferredPreset;$('#guidedRigTarget').value=obj.userData.rigPreferredPreset;}registerObject(obj);frameObject(obj);});
+$$('[data-primitive]').forEach(b=>b.onclick=()=>addPrimitive(b.dataset.primitive));
+$$('[data-fx-preset]').forEach(b=>b.onclick=()=>{try{makeFxPreset(b.dataset.fxPreset);}catch(e){toast(e.message);}});
+function createKitFromButton(name){
+  try{
+    const object=buildKit(name);
+    if(!object||!object.isObject3D)throw new Error('The character builder returned no 3D object.');
+    object.visible=true;
+    object.position.set(0,0,0);
+    if(object.userData.rigPreferredPreset){
+      $('#rigPreset').value=object.userData.rigPreferredPreset;
+      $('#guidedRigTarget').value=object.userData.rigPreferredPreset;
+    }
+    registerObject(object);
+    world.updateMatrixWorld(true);
+    frameObject(object);
+    openPanel('object');
+    if(matchMedia('(max-width:800px)').matches)$('#inspector').classList.remove('open');
+    setStatus(`${object.name} created`);
+    toast(`${object.name} created and framed in the viewport. Open Rig to add its skeleton.`);
+    return object;
+  }catch(error){
+    console.error('Model Maker create-kit error:',error);
+    toast(`Could not create ${name}: ${error?.message||'unknown error'}`);
+    setStatus('Character creation failed');
+    return null;
+  }
+}
+document.addEventListener('click',event=>{
+  const button=event.target?.closest?.('[data-kit]');
+  if(!button)return;
+  event.preventDefault();
+  createKitFromButton(button.dataset.kit);
+});
 $('#emptyCreateBtn').onclick=()=>openPanel('create');
 $('#closePanelBtn').onclick=()=>$('#inspector').classList.remove('open');
 

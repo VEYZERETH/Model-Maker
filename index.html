@@ -69,17 +69,10 @@
           </div>
           <div class="section-label section-gap">CLASSIC BLOCK AVATAR STARTERS · NEW</div>
           <div class="quick-grid">
-            <button class="quick-card avatar-card" data-kit="gylphBlock"><span>♟</span><b>Classic Human · M</b><small>Base avatar</small></button>
-            <button class="quick-card avatar-card" data-kit="gylphBlockFemale"><span>♙</span><b>Classic Human · F</b><small>Base avatar</small></button>
+            <button class="quick-card avatar-card" data-kit="gylphBlock"><span>♟</span><b>Classic Human · Male</b><small>Block avatar</small></button>
+            <button class="quick-card avatar-card" data-kit="gylphBlockFemale"><span>♙</span><b>Classic Human · Female</b><small>Block avatar</small></button>
             <button class="quick-card avatar-card" data-kit="gylphVanguard"><span>⚔</span><b>Vanguard Armour</b><small>Clothed example</small></button>
           </div>
-          <div class="section-label section-gap">QUICK ANIMATED FX ASSETS</div>
-          <div class="button-grid">
-            <button data-fx-preset="bladeSlash">Blade slash</button>
-            <button data-fx-preset="impactBurst">Impact burst</button>
-            <button data-fx-preset="groundSlam">Ground slam</button>
-          </div>
-          <p class="help-text">Creates separate low-poly effect geometry with a short reusable animation clip. Preview it, then use Export GLB to save the effect asset for GYLPH.</p>
           <div class="section-label section-gap">PRIMITIVES</div>
           <div class="button-grid">
             <button data-primitive="box">Cube</button><button data-primitive="sphere">Sphere</button><button data-primitive="cylinder">Cylinder</button><button data-primitive="cone">Cone</button><button data-primitive="torus">Torus</button><button data-primitive="capsule">Capsule</button><button data-primitive="plane">Plane</button><button data-primitive="rounded">Rounded box</button><button data-primitive="gear">Gear</button><button data-primitive="pipe">Pipe</button><button data-primitive="rock">Rock</button><button data-primitive="stairs">Stairs</button><button data-primitive="icosphere">Icosphere</button><button data-primitive="knot">Torus knot</button>
@@ -163,13 +156,53 @@
           <div class="button-row"><button id="normalizeWeightsBtn">Normalize weights</button><button id="testBendBtn">Test bend</button></div>
           <div class="button-row"><button id="weightAddBtn">Weight paint +</button><button id="weightEraseBtn">Weight paint −</button><button id="weightOffBtn">Stop paint</button></div>
           <label class="range-label">Weight brush <input id="weightRadius" type="range" min="0.03" max="0.55" step="0.01" value="0.16"><output id="weightRadiusOut">0.16</output></label>
-          <div class="section-label section-gap">POSE & ANIMATION</div>
-          <div class="button-row"><button data-pose="Idle">Idle</button><button data-pose="Walk">Walk</button><button data-pose="Wave">Wave</button><button data-pose="Jump">Jump</button><button data-pose="Fall">Fall</button><button data-pose="Landing">Land</button></div>
-          <div class="button-row"><button data-pose="Slash">Slash</button><button data-pose="Dash">Dash</button><button data-pose="Hit">Hit</button><button data-pose="Cast">Cast</button><button id="stopAnimationBtn">Stop</button></div>
-          <label class="field-label">Imported animation<select id="importedAnimation"><option value="">No imported clips</option></select></label>
-          <button id="playImportedAnimationBtn">Play selected clip</button>
+          <p class="help-text">Character motion previews, custom keyframes and animated effect assets now live in the Animation tab.</p>
           <p class="help-text">Automatic rigging is a starting estimate. Imported characters with unusual proportions, overlapping limbs or stylised hands may need small corrections. Save a project copy before binding a production character.</p>
           <div id="rigStatus" class="notice">Select a model, then create a rig.</div>
+        </section>
+
+        <section class="panel-section hidden" data-panel="animation">
+          <div class="rig-intro"><div class="rig-illustration">◉</div><div><b>Animation studio</b><p>Make keyframes, preview movement and create editable low-poly effects.</p></div></div>
+
+          <div class="section-label">CUSTOM OBJECT / CHARACTER TIMELINE</div>
+          <label class="field-label">Animation name<input id="animationClipName" type="text" value="My_Animation" maxlength="48"></label>
+          <label class="field-label">Clip duration · seconds<input id="animationDuration" type="number" min="0.1" max="30" step="0.1" value="2"></label>
+          <label class="range-label">Playhead <input id="animationPlayhead" type="range" min="0" max="2" step="0.01" value="0"><output id="animationTimeLabel">0.00 s</output></label>
+          <div id="animationDraftStatus" class="notice">Select an object or character. Move, rotate or scale it, then add a keyframe at the current time.</div>
+          <div class="button-row"><button id="addAnimationKeyBtn" class="primary-btn">＋ Add keyframe</button><button id="removeAnimationKeyBtn">Remove current key</button></div>
+          <div class="button-row"><button id="clearAnimationKeysBtn" class="danger-btn">Clear keyframes</button><button id="buildAnimationClipBtn">Save / update clip</button></div>
+          <div class="button-row"><button id="playTimelineBtn" class="primary-btn">▶ Play timeline</button><button id="stopAnimationBtn">Stop / rest</button></div>
+          <div class="section-label section-gap">SAVED KEYFRAMES</div>
+          <div id="animationKeyList" class="animation-key-list"><span class="small-muted">No keyframes yet.</span></div>
+          <p class="help-text">Place the playhead, transform the selected object in the viewport or Object tab, then add a keyframe. Add at least two keys and save the clip. Scrub the timeline to preview the motion. Export GLB to keep animation clips.</p>
+
+          <div class="section-label section-gap">CHARACTER MOTION PRESETS</div>
+          <div class="button-grid">
+            <button data-pose="Idle">Idle</button><button data-pose="Walk">Walk</button><button data-pose="Sprint">Sprint</button><button data-pose="Wave">Wave</button>
+            <button data-pose="Jump">Jump</button><button data-pose="Fall">Fall</button><button data-pose="Landing">Landing</button>
+            <button data-pose="Slash">Slash</button><button data-pose="Dash">Dash</button><button data-pose="Hit">Hit</button><button data-pose="Cast">Cast</button>
+          </div>
+          <label class="field-label">Saved / imported clip<select id="importedAnimation"><option value="">No imported clips</option></select></label>
+          <button id="playImportedAnimationBtn" class="full">Play selected clip</button>
+
+          <div class="section-label section-gap">EDITABLE FX COLOURS</div>
+          <div class="field-pair">
+            <label>Primary glow<input id="fxPrimaryColor" type="color" value="#8d5cff"></label>
+            <label>Accent colour<input id="fxAccentColor" type="color" value="#ffbd5a"></label>
+          </div>
+          <div class="button-row"><button id="applyFxPaletteBtn">Apply primary to selected</button><button id="applyFxAccentBtn">Apply accent to selected</button></div>
+          <p class="help-text">Choose colours before creating an effect. After creation, select its individual parts to move, scale, recolour or delete them. Use the Object and Material tabs for further edits.</p>
+
+          <div class="section-label section-gap">ANIMATED EFFECT PRESETS</div>
+          <div class="quick-grid fx-preset-grid">
+            <button class="quick-card" data-fx-preset="bladeSlash"><span>⚔</span><b>Blade slash</b><small>Fast curved trail</small></button>
+            <button class="quick-card" data-fx-preset="impactBurst"><span>✹</span><b>Impact burst</b><small>Shard explosion</small></button>
+            <button class="quick-card" data-fx-preset="groundSlam"><span>◎</span><b>Ground slam</b><small>Shockwave ring</small></button>
+            <button class="quick-card" data-fx-preset="beamAttack"><span>➤</span><b>Beam attack</b><small>Energy beam</small></button>
+            <button class="quick-card" data-fx-preset="energyOrb"><span>◉</span><b>Energy orb</b><small>Rotating magic orb</small></button>
+            <button class="quick-card" data-fx-preset="novaExplosion"><span>✴</span><b>Nova explosion</b><small>Wide radial burst</small></button>
+          </div>
+          <div class="notice">FX presets are starting assets, not locked templates. They are separate geometry groups with short animation clips so you can edit their parts and colours.</div>
         </section>
 
         <section class="panel-section hidden" data-panel="material">
@@ -215,6 +248,7 @@
     <button data-open-panel="create" class="active"><span>＋</span><small>Create</small></button>
     <button data-open-panel="object"><span>⌖</span><small>Object</small></button>
     <button data-open-panel="rig"><span>♧</span><small>Rig</small></button>
+    <button data-open-panel="animation"><span>◉</span><small>Animate</small></button>
     <button data-open-panel="material"><span>◒</span><small>Material</small></button>
     <button data-open-panel="ai"><span>✧</span><small>AI 3D</small></button>
     <button data-open-panel="project"><span>▣</span><small>Project</small></button>

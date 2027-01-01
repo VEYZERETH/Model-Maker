@@ -25,3 +25,20 @@
 
 .guided-rig-card .validation-ok{border-color:#397b61;background:#132d26;color:#b8e9d2;}
 .guided-rig-card .validation-warn{border-color:#8b6b3f;background:#302719;color:#f2d5a6;}
+
+
+/* Dedicated mobile animation workspace */
+.animation-key-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:170px;overflow:auto}
+.animation-key-row{display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:#101b27;font-size:10px}
+.animation-key-row strong{color:var(--accent2);min-width:55px}
+.animation-key-row span{color:var(--muted);flex:1}
+.animation-key-row button{font-size:9px;padding:5px 7px}
+.fx-preset-grid .quick-card{height:82px}
+.fx-preset-grid .quick-card span{font-size:21px}
+#animationPlayhead{accent-color:var(--accent)}
+@media(max-width:800px){
+  .bottom-nav{gap:1px;padding-left:2px;padding-right:2px}
+  .bottom-nav button{min-width:0;padding-left:0;padding-right:0}
+  .bottom-nav button span{font-size:17px}
+  .bottom-nav button small{font-size:8px;letter-spacing:-.02em}
+}
