@@ -115,9 +115,28 @@ function updateBoneLabelPosition(){
 }
 
 // --- Selection, transform and scene tree ---
-function topLevelOf(object){let o=object;while(o&&o.parent&&o.parent!==world)o=o.parent;return o?.parent===world?o:null;}
+function topLevelOf(object){
+  let node=object;
+  while(node&&node!==world){
+    if(node.userData?.modelMakerAccessoryRoot)return node;
+    if(node.parent===world)return node;
+    node=node.parent;
+  }
+  return null;
+}
+function characterRootOf(object){
+  let node=object;
+  while(node&&node!==world){
+    if(node.userData?.modelMakerCharacter)return node;
+    node=node.parent;
+  }
+  return null;
+}
+function currentCharacter(){
+  return characterRootOf(selected)|| (selected?.userData?.modelMakerCharacter?selected:null);
+}
 function stopAnimation(resetRigPose=false){if(activeMixer){activeMixer.stopAllAction();if(activeAnimationRoot)activeMixer.uncacheRoot(activeAnimationRoot);}activeMixer=null;activeAnimationRoot=null;if(resetRigPose&&rig.bound)rig.restPose();}
-function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;if(rig.model!==selected){rig.setModel(selected);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}
+function selectObject(object){if(object&&object.userData.rigMarker)return;const top=object?topLevelOf(object):null;if(selected!==top)stopAnimation(false);selected=top||null;const rigTarget=characterRootOf(selected)||selected;if(rig.model!==rigTarget){rig.setModel(rigTarget);}else rig.deselectBone();transform.detach();if(selected){transform.attach(selected);orbit.target.copy(new THREE.Box3().setFromObject(selected).getCenter(new THREE.Vector3()));$('#selectedName').textContent=selected.name||'Object';$('#selectedType').textContent=(selected.userData?.modelMakerAccessoryRoot?'Character accessory · ':'')+`${selected.children?.length||1} part(s) · selected`;$('#objectName').value=selected.name||'';updateTransformFields();}else{$('#selectedName').textContent='Nothing selected';$('#selectedType').textContent='Tap an object in the viewport';$('#objectName').value='';}refreshCharacterShapeFields?.();}
   refreshSceneTree();updateViewportMode();refreshGuidedSurfaceOptions();updateGuidedProgress();refreshImportedAnimations();refreshAnimationDraftUI();if(selected?.userData?.modelMakerAnimationDraft?.keys?.length>=2){try{buildAnimationDraftClip({quiet:true});}catch(error){console.warn('Could not rebuild saved animation draft:',error);}}}
 function updateViewportMode(){const isBone=!!rig.selectedBone;$('#viewportMode').textContent=rig.guidedPlacementMode?'Place landmark':rig.guidedTracing?'Body trace':rig.tracing?'Finger trace':isBone?'Bone edit':sculptMode!=='off'?'Sculpt mode':selected?'Object mode':'Create mode';}
 function updateTransformFields(){if(!selected)return;$('#posX').value=selected.position.x.toFixed(3);$('#posY').value=selected.position.y.toFixed(3);$('#posZ').value=selected.position.z.toFixed(3);const box=new THREE.Box3().setFromObject(selected),size=box.getSize(new THREE.Vector3());$('#sizeX').value=size.x.toFixed(3);$('#sizeY').value=size.y.toFixed(3);$('#sizeZ').value=size.z.toFixed(3);}
@@ -166,7 +185,26 @@ function updateBoneFields(b){
   const info=boneAnatomyInfo(b.name);$('#boneNameTitle').textContent=info.title;$('#boneNameDetail').textContent=info.detail;$('#boneNameCode').textContent=`Rig bone: ${b.name}`;
   tag.classList.toggle('hidden',!boneLabelsEnabled);updateViewportMode();
 }
-function refreshSceneTree(){const tree=$('#sceneTree');tree.replaceChildren();if(!world.children.length){tree.innerHTML='<span class="small-muted">No objects yet.</span>';return;}for(const obj of world.children.filter(o=>!o.userData.rigBone)){const b=document.createElement('button');b.textContent=(obj===selected?'◆ ':'◇ ')+(obj.name||'Object');b.classList.toggle('selected',obj===selected);b.onclick=()=>selectObject(obj);tree.appendChild(b);}}
+function refreshSceneTree(){
+  const tree=$('#sceneTree');tree.replaceChildren();
+  const add=(obj,depth=0)=>{
+    if(obj.userData?.rigBone||obj.userData?.rigMarker)return;
+    if(depth===0||obj.userData?.modelMakerAccessoryRoot){
+      const button=document.createElement('button');
+      button.style.paddingLeft=(9+depth*13)+'px';
+      button.textContent=(obj===selected?'◆ ':'◇ ')+(depth?'↳ ':'')+(obj.name||'Object');
+      button.classList.toggle('selected',obj===selected);
+      button.onclick=()=>selectObject(obj);
+      tree.appendChild(button);
+    }
+    if(obj.userData?.modelMakerCharacter){
+      obj.traverse(child=>{if(child!==obj&&child.userData?.modelMakerAccessoryRoot)add(child,1);});
+    }
+  };
+  const roots=world.children.filter(o=>!o.userData.rigBone);
+  if(!roots.length){tree.innerHTML='<span class="small-muted">No objects yet.</span>';return;}
+  for(const obj of roots)add(obj,0);
+}
 transform.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value;if(!e.value){updateTransformFields();pushHistory();queueAutosave();}});
 transform.addEventListener('change',()=>{rig.updateVisuals();if(rig.selectedBone)updateBoneFields(rig.selectedBone);else updateTransformFields();});
 $$('#transformModes button').forEach(b=>b.onclick=()=>{$$('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));transformMode=b.dataset.mode;transform.setMode(transformMode);});
