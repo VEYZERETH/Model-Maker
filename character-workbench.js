@@ -87,7 +87,7 @@ function fingerChain(hand, side, finger, start, length, mat, thumb=false) {
     bones.push(bone);
     const segmentLength=thumb ? .066 : length/3+.018;
     const fingerWidth=thumb ? .072 : .05;
-    addRounded(bone,name+'_Segment',[fingerWidth,segmentLength,thumb?.072:.066],[0,-segmentLength*.43,0],mat,'hand',.024,thumb?[0,0,sign*.25]:[0,0,sign*.04]);
+    addRounded(bone,name+'_Segment',[fingerWidth,segmentLength,thumb ? .072 : .066],[0,-segmentLength*.43,0],mat,'hand',.024,thumb?[0,0,sign*.25]:[0,0,sign*.04]);
     parent=bone;
   }
   return bones;
