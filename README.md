@@ -15,12 +15,12 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 - Mesh inspection: mesh parts, vertices, triangles, materials, UV presence, skinning and bone count.
 
 ### Rigging
-- Starting presets for humanoid, quadruped, bird, spider, serpent and simple rigs.
+- Starting presets for GYLPH Block Humanoid (22 game-compatible core bone names plus Root), detailed humanoid, quadruped, bird, spider, serpent and simple rigs.
 - Local geometry scan that suggests a rig type. It is a shape heuristic, not semantic AI.
 - **Guided Whole-Body Rigging:** place named anatomical landmarks by tapping the model, or trace a torso, arm or leg chain in one continuous stroke. Front view stores width/height (X/Y); Side view refines depth (Z). Guided landmark data is saved inside the character's project data, independently of the generated skeleton.
 - Optional mesh-surface targeting for guided taps and traces. If a character has separate body, hair and clothing meshes, choose the body mesh; if it is one combined mesh, use all visible surfaces. This is object selection, not AI anatomy recognition.
 - Automatic left-to-right landmark mirroring with optional individual right-side corrections, per-landmark undo, clear-selected/clear-all, visible landmark preview markers and a pre-bind skeleton validation check.
-- Build the guided landmarks into the full Humanoid hierarchy. Intermediate thigh, shin and hand-base bones are interpolated between the landmarks; the regular finger chains remain available for the later finger-trace workflow.
+- Build guided landmarks into either the detailed Humanoid hierarchy or the GYLPH Block Humanoid. The block preset uses the exact 22 GYLPH animation bone names plus a neutral Root control; it omits finger chains for a lighter, block-style game character.
 - Blender-style octahedral bone segments, joint markers, X-ray display, bone list, direct bone selection, frame bone and numeric XYZ positioning. Tap a joint or bone to show a viewport label with its anatomical location and exact rig-bone name; the label follows the selected bone as the view moves.
 - **Select entire skeleton** attaches the transform gizmo to Root so all descendants move together. **Centre rig root** places Root near the centre of the model's feet before binding. After binding, moving Root moves the complete skinned character.
 - Automatic proximity-based skin weights, bind, rest pose, weight normalization, brush-based weight add/remove and a test bend.
@@ -62,14 +62,14 @@ The original **Create / rebuild rig** workflow and non-humanoid presets remain a
 
 ## Important limitations
 
-- This is a lightweight browser studio, not a full Blender replacement. It does not currently provide advanced retopology, sculpt remeshing, UV unwrapping, Boolean modelling, loop-cut editing, a full keyframe authoring timeline or professional heat/voxel skinning.
+- This is a lightweight browser studio, not a full Blender replacement. It does not currently provide advanced retopology, sculpt remeshing, UV unwrapping, Boolean modelling, loop-cut editing or professional heat/voxel skinning.
 - Automatic skinning uses distance to bone segments. It is a practical starting point, not a guarantee of production-quality deformation. Inspect every joint and bend before using a character in a game.
 - Finger tracing is a **guided single-finger stroke**, not automatic recognition of every finger in an entire hand image. You choose the finger, then trace it. The palm and finger bones are created by the humanoid preset; the stroke refines the selected finger and its weights.
 - The trace follows visible mesh intersections. If the hand is occluded, turn the model to expose the finger and trace again. Very low-poly fingers may not have enough vertices to bend smoothly; subdivide the unrigged mesh before creating the rig.
 - The anatomy scan estimates shape from geometry. It can misclassify unusual, lying-down, fused or heavily stylized models. Treat its preset as a suggestion and inspect it before binding.
 - Guided Whole-Body Rigging does not infer anatomy from pixels. A tap/trace is a geometric surface guide; it cannot know that a surface is hair, clothing or skin. Choosing a separate body mesh improves targeting when the source has separate mesh parts. Joined single-mesh characters may still require careful tapping and manual bone correction.
 - Front and side passes are orthographic placement aids. The side pass updates depth and vertical alignment for the selected landmark/chain; it is not a full volumetric scan. Always inspect the built rig in both views, and treat the validation button as a geometric sanity check rather than an anatomy guarantee.
-- The guided builder currently generates a Humanoid rig. The other automatic presets remain unchanged. Finger tracing still happens after skin binding, while whole-body landmarking/tracing happens before binding.
+- The guided builder supports both Detailed Humanoid and GYLPH Block Humanoid outputs. The other automatic presets remain unchanged. Finger tracing still happens after skin binding, while whole-body landmarking/tracing happens before binding.
 - OBJ and STL do not preserve rigging. Use GLB for a skinned character. OBJ import does not load a companion MTL file; GLB is preferred for materials and textures. Multi-file GLTF references may not resolve when imported from a single file picker; use GLB when possible.
 - TRELLIS.2 is a remote GPU service. Its availability, queue, free GPU allowance and output quality are outside this app's control. Start with a clear image of one isolated object and 512 resolution / 100k faces.
 - Local autosave stays in the current browser/device. It does not sync to GitHub. Download `.mmproj` backups regularly. Imported animation clips are not preserved in `.mmproj` backups; export a GLB when you need to keep an imported rig/animation asset together.
@@ -88,3 +88,10 @@ The original **Create / rebuild rig** workflow and non-humanoid presets remain a
 `index.html`, `styles.css`, `app.js`, `rig.js`, `anatomy.js`, `trellis.js`, `manifest.json`, `sw.js`, `icon.svg`, `icon-192.png` and `icon-512.png`.
 
 The other Markdown/text files in this package are documentation. The new app does not import the old v22 modules such as `inflate.js`, `fit.js`, `paint.js`, `anim.js`, `project.js`, `views.js`, `strip.js`, `mannequin.js`, `sculpt.js` or `ai.js`; they can be removed from the repository later once the replacement is confirmed working. They are not needed by this build.
+
+## GYLPH Block Character authoring
+
+- Choose GYLPH Block Humanoid in Rig preset for a low-complexity game character. It creates the approved GYLPH core names Hips, Spine, Chest, UpperChest, Neck, Head, left/right shoulders and upper/lower arms/hands, and left/right upper/lower legs/feet/toes. A neutral Root control is added above Hips for whole-rig positioning.
+- In Guided Whole-Body Rigging, choose GYLPH Block Humanoid as the build target if you want landmark taps and torso/limb traces to position that compatible skeleton. Choose Detailed Humanoid when you need full finger chains.
+- Use the new preview clips: Idle, Walk, Wave, Jump, Fall, Landing, Slash, Dash, Hit and Cast. These are short blockout animations. They are saved in the current in-memory character clip collection and included in Export GLB; .mmproj backup does not preserve this animation collection, so export GLB after creating clips.
+- These core names are designed to match GYLPH's v6 animation contract. The extra neutral Root is a positioning control; it does not replace or rename Hips or any of the 22 core bones. Inspect the rest pose and exported GLB before integrating it into the game.
