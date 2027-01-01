@@ -88,7 +88,27 @@ export class RigStudio {
     const make=(name,pos,parent)=>this.addBone(name,pos,parent);
     const rootY=['quadruped','bird','spider','serpent'].includes(preset)?c.y:y0+h*.06;
     make('Root',V(c.x,rootY,c.z),null);
-    if(preset==='simple'){
+    if(preset==='gylphBlock'){
+      // GYLPH game-compatible block humanoid: the same 22 core bone names
+      // as the approved v6 skeleton, plus a neutral Root control at the feet.
+      make('Hips',V(c.x,y0+h*.44,c.z),'Root');
+      make('Spine',V(c.x,y0+h*.55,c.z),'Hips');
+      make('Chest',V(c.x,y0+h*.68,c.z),'Spine');
+      make('UpperChest',V(c.x,y0+h*.74,c.z),'Chest');
+      make('Neck',V(c.x,y0+h*.84,c.z),'UpperChest');
+      make('Head',V(c.x,y0+h*.93,c.z),'Neck');
+      for(const side of ['Left','Right']){
+        const sign=side==='Left'?-1:1;
+        make(`${side}Shoulder`,V(c.x+sign*w*.235,y0+h*.735,c.z),'UpperChest');
+        make(`${side}UpperArm`,V(c.x+sign*w*.39,y0+h*.665,c.z),`${side}Shoulder`);
+        make(`${side}LowerArm`,V(c.x+sign*w*.525,y0+h*.615,c.z),`${side}UpperArm`);
+        make(`${side}Hand`,V(c.x+sign*w*.575,y0+h*.61,zf),`${side}LowerArm`);
+        make(`${side}UpperLeg`,V(c.x+sign*w*.105,y0+h*.43,c.z),'Hips');
+        make(`${side}LowerLeg`,V(c.x+sign*w*.115,y0+h*.225,c.z),`${side}UpperLeg`);
+        make(`${side}Foot`,V(c.x+sign*w*.115,y0+h*.055,c.z+d*.035),`${side}LowerLeg`);
+        make(`${side}Toes`,V(c.x+sign*w*.115,y0+h*.045,zf+d*.09),`${side}Foot`);
+      }
+    }else if(preset==='simple'){
       make('Spine',V(c.x,y0+h*.48,c.z),'Root');make('Chest',V(c.x,y0+h*.72,c.z),'Spine');make('Neck',V(c.x,y0+h*.84,c.z),'Chest');make('Head',V(c.x,y0+h*.94,c.z),'Neck');
     }else if(preset==='serpent'){
       const longAxis=w>=d?'x':'z',length=Math.max(w,d),at=t=>longAxis==='x'?V(c.x+t*length*.48,c.y,c.z):V(c.x,c.y,c.z+t*length*.48);
