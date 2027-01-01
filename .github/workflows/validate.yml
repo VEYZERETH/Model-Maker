@@ -39,6 +39,7 @@ jobs:
           const rig = readFileSync('rig.js', 'utf8');
           const required = [
             'guidedRigTarget',
+            'data-kit="gylphBlock"',
             'data-fx-preset="bladeSlash"',
             'data-fx-preset="impactBurst"',
             'data-fx-preset="groundSlam"',
@@ -57,6 +58,12 @@ jobs:
           }
           if (!app.includes("preset:$('#guidedRigTarget').value")) {
             throw new Error('Guided rig target is not connected to the builder.');
+          }
+          if (!app.includes('function buildGylphBlockCharacter()') || !app.includes("case'gylphBlock':return buildGylphBlockCharacter()")) {
+            throw new Error('GYLPH block starter model is not wired into Create.');
+          }
+          if (!app.includes('function makeFxPreset(kind)')) {
+            throw new Error('Animated FX asset builder was not found.');
           }
           if (!rig.includes("if(preset==='gylphBlock')")) {
             throw new Error('GYLPH block rig preset was not found.');
