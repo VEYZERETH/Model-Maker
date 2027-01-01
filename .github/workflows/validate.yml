@@ -39,6 +39,10 @@ jobs:
           const rig = readFileSync('rig.js', 'utf8');
           const required = [
             'guidedRigTarget',
+            'value="gylphDwarf"',
+            'value="gylphAngel"',
+            'value="gylphSnakefolk"',
+            'value="gylphDraconic"',
             'data-kit="gylphBlock"',
             'data-fx-preset="bladeSlash"',
             'data-fx-preset="impactBurst"',
@@ -64,6 +68,9 @@ jobs:
           }
           if (!app.includes('function makeFxPreset(kind)')) {
             throw new Error('Animated FX asset builder was not found.');
+          }
+          for (const preset of ['gylphDwarf','gylphAngel','gylphSnakefolk','gylphDraconic']) {
+            if (!rig.includes(preset)) throw new Error(`Missing race rig preset: ${preset}`);
           }
           if (!rig.includes("if(preset==='gylphBlock')")) {
             throw new Error('GYLPH block rig preset was not found.');
