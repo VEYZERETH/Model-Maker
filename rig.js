@@ -88,7 +88,7 @@ export class RigStudio {
     const make=(name,pos,parent)=>this.addBone(name,pos,parent);
     const rootY=['quadruped','bird','spider','serpent'].includes(preset)?c.y:y0+h*.06;
     make('Root',V(c.x,rootY,c.z),null);
-    if(preset==='gylphBlock'){
+    if(preset.startsWith('gylph')){
       // GYLPH game-compatible block humanoid: the same 22 core bone names
       // as the approved v6 skeleton, plus a neutral Root control at the feet.
       make('Hips',V(c.x,y0+h*.44,c.z),'Root');
@@ -107,6 +107,29 @@ export class RigStudio {
         make(`${side}LowerLeg`,V(c.x+sign*w*.115,y0+h*.225,c.z),`${side}UpperLeg`);
         make(`${side}Foot`,V(c.x+sign*w*.115,y0+h*.055,c.z+d*.035),`${side}LowerLeg`);
         make(`${side}Toes`,V(c.x+sign*w*.115,y0+h*.045,zf+d*.09),`${side}Foot`);
+      }
+      // Optional GYLPH race extension chains. The 22-bone core remains intact.
+      if(preset==='gylphAngel'||preset==='gylphDraconic'){
+        for(const side of ['Left','Right']){
+          const sign=side==='Left'?-1:1;
+          const wing=`${side}WingRoot`;
+          make(wing,V(c.x+sign*w*.19,y0+h*.755,zb-d*.035),'UpperChest');
+          make(`${side}WingMid`,V(c.x+sign*w*.40,y0+h*.79,zb-d*.11),wing);
+          make(`${side}WingTip`,V(c.x+sign*w*.61,y0+h*.83,zb-d*.19),`${side}WingMid`);
+        }
+      }
+      if(preset==='gylphSnakefolk'||preset==='gylphDraconic'){
+        const count=preset==='gylphSnakefolk'?8:5;
+        let parent='Hips';
+        for(let i=1;i<=count;i++){
+          const t=i/count;
+          const name=preset==='gylphSnakefolk'? `Tail_${String(i).padStart(2,'0')}` : `Tail_${String(i).padStart(2,'0')}`;
+          const point=preset==='gylphSnakefolk'
+            ? V(c.x,y0+h*(.37-.27*t),c.z+d*.72*t)
+            : V(c.x,y0+h*(.405-.20*t),zb-d*.28*t);
+          make(i===1?'TailRoot':name,point,parent);
+          parent=i===1?'TailRoot':name;
+        }
       }
     }else if(preset==='simple'){
       make('Spine',V(c.x,y0+h*.48,c.z),'Root');make('Chest',V(c.x,y0+h*.72,c.z),'Spine');make('Neck',V(c.x,y0+h*.84,c.z),'Chest');make('Head',V(c.x,y0+h*.94,c.z),'Neck');
@@ -189,7 +212,7 @@ export class RigStudio {
     if(this.bound)throw new Error('Reset the rig before rebuilding its skeleton.');
     const progress=this.guidedProgress();
     if(progress.missing.length)throw new Error(`Guided rig is missing ${progress.missing.length} required landmarks. Place or trace: ${progress.missing.slice(0,5).map(id=>GUIDED_LANDMARKS.find(x=>x.id===id)?.label||id).join(', ')}${progress.missing.length>5?'…':''}.`);
-    if(!['human','gylphBlock'].includes(preset))throw new Error('Guided building supports Detailed Humanoid or GYLPH Block Humanoid.');
+    if(!['human','gylphBlock','gylphDwarf','gylphAngel','gylphSnakefolk','gylphDraconic'].includes(preset))throw new Error('Choose Detailed Humanoid or a supported GYLPH race rig.');
     this.create(preset);
     const get=id=>this.guidedLandmarks.get(id)?.clone();
     const box=this.localBounds(this.model),cx=box.getCenter(new THREE.Vector3()).x;
@@ -234,7 +257,7 @@ export class RigStudio {
     }
     this.captureRestPose();this.model.userData.modelMakerGuidedBuild=true;this.model.userData.modelMakerRigPreset=preset;
     this.model.updateWorldMatrix(true,true);this.indexBones();this.createVisuals();this.refreshBoneList();
-    this.say(`Guided ${preset==='gylphBlock'?'GYLPH Block Humanoid':'detailed Humanoid'} skeleton built with ${this.bones.length} bones. Inspect front and side views, then select the entire skeleton or correct individual joints before binding.`);
+    this.say(`Guided ${preset==='human'?'detailed Humanoid':preset.replace('gylph','GYLPH ')} skeleton built with ${this.bones.length} bones. Inspect front and side views, then select the entire skeleton or correct individual joints before binding.`);
     return this.bones.length;
   }
   selectWholeSkeleton(){const root=this.boneByName.get('Root')||this.bones.find(b=>!b.parent?.isBone);if(!root)throw new Error('Create or build a skeleton first.');this.selectBone(root);this.transform?.setMode('translate');this.say(this.bound?'Whole skeleton selected. Moving Root now moves the complete skinned character.':'Whole skeleton selected. Move Root to reposition every bone together before binding.');return root;}
