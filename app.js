@@ -375,7 +375,7 @@ $('[data-character-part]').forEach(button=>{
 function setEditorLayout(desktop){
   document.body.classList.toggle('desktop-layout',desktop);
   const button=$('#desktopLayoutBtn');
-  if(button){button.textContent=desktop?'Mobile layout':'Desktop layout';button.classList.toggle('active',desktop);}
+  if(button){button.textContent=desktop?'Mobile':'Desktop';button.classList.toggle('active',desktop);}
   try{localStorage.setItem('modelMakerLayout',desktop?'desktop':'mobile');}catch{}
   setTimeout(()=>{const width=viewport.clientWidth,height=viewport.clientHeight;renderer.setSize(width,height,false);camera.aspect=Math.max(.1,width/Math.max(1,height));camera.updateProjectionMatrix();orbit.update();},80);
 }
@@ -612,7 +612,7 @@ function playAnimationDraft(){
 }
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
 function makeRigClip(name){
-  if(!selected||(!rig.bound&&!rig.rigidBound))throw new Error('Create a rig first. Modular R15 characters are already articulated; imported meshes need Bind Skin.');
+  if(!rig.model||(!rig.bound&&!rig.rigidBound))throw new Error('Create a rig first. Modular R15 characters are already articulated; imported meshes need Bind Skin.');
   rig.restPose();
   const tracks=[];
   const findBone=(...names)=>names.map(n=>rig.boneByName.get(n)).find(Boolean);
@@ -717,7 +717,7 @@ function makeRigClip(name){
   toast(`${name} animation added to the character. Export GLB to keep it.`);
   return clip;
 }
-$$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(selected,clip);}catch(e){toast(e.message);}});
+$$('[data-pose]').forEach(b=>b.onclick=()=>{try{const clip=makeRigClip(b.dataset.pose);playAnimationClip(rig.model||selected,clip);}catch(e){toast(e.message);}});
 $('#addAnimationKeyBtn').onclick=()=>{try{addAnimationKeyframe();}catch(e){toast(e.message);}};
 $('#removeAnimationKeyBtn').onclick=()=>{try{const draft=getAnimationDraft(),time=Number($('#animationPlayhead').value)||0;if(!draft.keys.length)throw new Error('There are no keyframes to remove.');let index=0;for(let i=1;i<draft.keys.length;i++)if(Math.abs(draft.keys[i].time-time)<Math.abs(draft.keys[index].time-time))index=i;draft.keys.splice(index,1);selected.userData.modelMakerAnimationDraft=draft;pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Nearest keyframe removed.');}catch(e){toast(e.message);}};
 $('#clearAnimationKeysBtn').onclick=()=>{try{const draft=getAnimationDraft();draft.keys=[];selected.userData.modelMakerAnimationDraft=draft;stopAnimation(false);pushHistory();queueAutosave();refreshAnimationDraftUI();toast('Animation keyframes cleared.');}catch(e){toast(e.message);}};
