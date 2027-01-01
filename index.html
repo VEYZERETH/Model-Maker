@@ -115,6 +115,7 @@
             <div class="button-row"><button id="guidedPlaceBtn" class="primary-btn">Place selected landmark</button><button id="guidedCancelPlaceBtn">Stop placement</button></div>
             <label class="field-label">Trace a body chain<select id="guidedTraceChain"><option value="torso">Torso · root to head</option><option value="leftArm">Left arm · shoulder to palm</option><option value="rightArm">Right arm · shoulder to palm</option><option value="leftLeg">Left leg · hip to toe</option><option value="rightLeg">Right leg · hip to toe</option></select></label>
             <div class="button-row"><button id="guidedTraceFrontBtn">Trace chain · Front</button><button id="guidedTraceSideBtn">Trace chain · Side</button></div>
+            <label class="field-label">Build skeleton type<select id="guidedRigTarget"><option value="gylphBlock">GYLPH Block Humanoid · game compatible · no finger chains</option><option value="human">Detailed Humanoid · full fingers</option></select></label>
             <label class="guided-check"><input id="guidedMirrorToggle" type="checkbox" checked> Mirror left-side landmarks to the right when building</label>
             <div id="guidedProgress" class="notice">0/14 required landmarks placed. Place or trace the torso and left-side limbs. Side-depth refinement is recommended before building.</div>
             <div class="button-row"><button id="guidedBuildBtn" class="primary-btn">Build guided skeleton</button><button id="guidedMirrorBtn">Mirror left → right now</button></div>
