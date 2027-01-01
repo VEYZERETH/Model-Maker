@@ -478,7 +478,7 @@ function playAnimationDraft(){
 }
 function quatAt(base,axis,angle){const e=new THREE.Euler().setFromQuaternion(base);if(axis==='x')e.x=angle;if(axis==='y')e.y=angle;if(axis==='z')e.z=angle;return new THREE.Quaternion().setFromEuler(e);}
 function makeRigClip(name){
-  if(!selected||!rig.bound)throw new Error('Create and bind a rig first.');
+  if(!selected||(!rig.bound&&!rig.rigidBound))throw new Error('Create a rig first. Modular R15 characters are already articulated; imported meshes need Bind Skin.');
   rig.restPose();
   const tracks=[];
   const findBone=(...names)=>names.map(n=>rig.boneByName.get(n)).find(Boolean);
@@ -636,8 +636,8 @@ refreshGuidedSurfaceOptions();updateGuidedProgress();
 // --- Rig UI ---
 
 $('#scanAnatomyBtn').onclick=()=>{try{if(!selected)throw new Error('Select a model first.');const result=scanAnatomy(selected),preset={human:'human',animal:'quadruped',bird:'bird',spider:'spider',serpent:'serpent',creature:'simple'}[result.type]||'simple';$('#rigPreset').value=preset;$('#anatomyStatus').textContent=`${result.label} suggestion · ${result.confidence}% geometric confidence. ${result.reason} Dimensions: ${result.dimensions.x} × ${result.dimensions.y} × ${result.dimensions.z}. ${result.warning}`;toast(`Suggested ${result.label} rig. Review the preset, then create it.`);}catch(e){$('#anatomyStatus').textContent=e.message;toast(e.message);}};
-$('#autoRigBtn').onclick=()=>{try{if(!selected)throw new Error('Select a character model first.');rig.setModel(selected);const count=rig.create($('#rigPreset').value);$('#boneList').value='';updateGuidedProgress();toast(`Starting rig created: ${count} bones.`);openPanel('rig');pushHistory();queueAutosave();}catch(e){toast(e.message);}};
-$('#bindBtn').onclick=()=>{try{rig.bind();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#autoRigBtn').onclick=()=>{try{if(!selected)throw new Error('Select a character model first.');rig.setModel(selected);if(rig.rigidBound){toast('This R15 character already has an articulated skeleton. Select and move its bones, or add extra parts from Character.');openPanel('rig');return;}const count=rig.create($('#rigPreset').value);$('#boneList').value='';updateGuidedProgress();toast(`Starting rig created: ${count} bones.`);openPanel('rig');pushHistory();queueAutosave();}catch(e){toast(e.message);}};
+$('#bindBtn').onclick=()=>{try{if(rig.rigidBound){toast('This R15 character is already articulated. Bind Skin is not needed.');return;}rig.bind();updateGuidedProgress();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#resetRigBtn').onclick=()=>{stopAnimation(true);const restored=rig.resetRig();if(restored){selectObject(restored);pushHistory();queueAutosave();}};
 $('#restPoseBtn').onclick=()=>{try{rig.restPose();pushHistory();queueAutosave();}catch(e){toast(e.message);}};
 $('#rigXrayBtn').onclick=e=>{rig.setXray(!rig.xray);e.target.classList.toggle('active',rig.xray);};
