@@ -78,7 +78,7 @@
             <button data-primitive="box">Cube</button><button data-primitive="sphere">Sphere</button><button data-primitive="cylinder">Cylinder</button><button data-primitive="cone">Cone</button><button data-primitive="torus">Torus</button><button data-primitive="capsule">Capsule</button><button data-primitive="plane">Plane</button><button data-primitive="rounded">Rounded box</button><button data-primitive="gear">Gear</button><button data-primitive="pipe">Pipe</button><button data-primitive="rock">Rock</button><button data-primitive="stairs">Stairs</button><button data-primitive="icosphere">Icosphere</button><button data-primitive="knot">Torus knot</button>
           </div>
           <div class="section-label section-gap">IMPORT</div>
-          <div class="button-row"><label class="file-btn">Import 3D model<input id="importModel" type="file" accept=".glb,.gltf,.obj,.stl"></label><button id="addReference">Reference image</button></div>
+          <div class="button-row"><label class="file-btn">Import 3D model<input id="importModel" type="file" accept=".glb,.gltf,.fbx,.obj,.stl"></label><button id="addReference">Reference image</button></div>
           <p class="help-text">Start with primitives and prop kits, then combine, scale, rotate and colour each part. GLB files are recommended; OBJ and STL are also supported. Imported meshes can be inspected and rigged here too.</p>
         </section>
 
@@ -183,7 +183,14 @@
             <button data-pose="Slash">Slash</button><button data-pose="Dash">Dash</button><button data-pose="Hit">Hit</button><button data-pose="Cast">Cast</button>
           </div>
           <label class="field-label">Saved / imported clip<select id="importedAnimation"><option value="">No imported clips</option></select></label>
+          <div class="button-row"><button id="exportSelectedGlbBtn" class="primary-btn">Export selected character GLB</button></div>
           <button id="playImportedAnimationBtn" class="full">Play selected clip</button>
+
+          <div class="section-label section-gap">BLENDER / ROBLOX HAND-OFF</div>
+          <div class="notice">Import animated FBX files from Blender or other tools. Export the selected rigged character as GLB with its animation clips for Blender review and round-tripping. For Roblox Studio animation transfer, use a desktop Blender + Roblox Studio bridge such as RBXMonkey; Model Maker does not install or run desktop plug-ins.</div>
+          <div class="button-row"><a href="https://create.roblox.com/store/asset/16708835782/" target="_blank" rel="noopener">RBXMonkey Studio plugin ↗</a><a href="https://github.com/Cautioned/Blender-Animations-Plugin" target="_blank" rel="noopener">Blender add-on ↗</a></div>
+          <div class="button-row"><a href="https://github.com/nyakuoff/Blender2Roblox" target="_blank" rel="noopener">Blender2Roblox ↗</a><a href="https://github.com/Staticaliza/Staticaliza-Blender-Animation-Tools" target="_blank" rel="noopener">Staticaliza tools ↗</a></div>
+          <p class="help-text">Keep the same skeleton, bone names and rest pose in Blender and Studio. Test a duplicate character and one short clip first; verify the armature and bone mapping before using it for GYLPH production.</p>
 
           <div class="section-label section-gap">EDITABLE FX COLOURS</div>
           <div class="field-pair">
@@ -255,7 +262,7 @@
   </nav>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="helpDialog" class="help-dialog"><div class="dialog-head"><b>Model Maker quick guide</b><button id="closeHelpBtn">×</button></div><div class="dialog-body"><p><b>Build:</b> add primitives or choose a prop kit. Select parts in the viewport and use Move, Rotate and Scale.</p><p><b>Rig:</b> select a character, create a starting skeleton, then bind the skin. For fingers, choose side + finger, tap Trace finger, then drag from the base toward the tip.</p><p><b>Save:</b> autosave is stored locally. Download a project backup regularly, especially before binding or rebuilding a rig.</p><p><b>Export:</b> GLB preserves meshes, materials and skinning. STL and OBJ export static geometry only. Download a project backup before major rigging changes.</p><p><b>Performance:</b> on older phones, keep mesh density moderate and use 512 / 100k faces for initial AI tests.</p></div></dialog>
+  <dialog id="helpDialog" class="help-dialog"><div class="dialog-head"><b>Model Maker quick guide</b><button id="closeHelpBtn">×</button></div><div class="dialog-body"><p><b>Build:</b> add primitives or choose a prop kit. Select parts in the viewport and use Move, Rotate and Scale.</p><p><b>Rig:</b> select a character, create a starting skeleton, then bind the skin. For fingers, choose side + finger, tap Trace finger, then drag from the base toward the tip.</p><p><b>Save:</b> autosave is stored locally. Download a project backup regularly, especially before binding or rebuilding a rig.</p><p><b>Animation:</b> Import animated FBX, preview clips, create keyframes, and export the selected character as GLB for Blender. For Roblox Studio transfer, use a desktop Blender bridge such as RBXMonkey.</p><p><b>Export:</b> GLB preserves meshes, materials and skinning. STL and OBJ export static geometry only. Download a project backup before major rigging changes.</p><p><b>Performance:</b> on older phones, keep mesh density moderate and use 512 / 100k faces for initial AI tests.</p></div></dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

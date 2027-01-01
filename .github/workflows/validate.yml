@@ -6,6 +6,7 @@ on:
       - main
       - feature/gylph-block-rig-and-animation-kit
       - feature/classic-block-characters-animation-workspace
+      - feature/fbx-blender-animation-interchange
   pull_request:
     branches:
       - main
@@ -48,6 +49,8 @@ jobs:
             'data-open-panel="animation"',
             'data-panel="animation"',
             'id="animationPlayhead"',
+            'accept=".glb,.gltf,.fbx,.obj,.stl"',
+            'id="exportSelectedGlbBtn"',
             'id="addAnimationKeyBtn"',
             'data-pose="Sprint"',
             'data-fx-preset="beamAttack"',
@@ -105,8 +108,14 @@ jobs:
           if (!html.slice(animationStart, materialStart).includes('data-pose="Sprint"') || !html.slice(animationStart, materialStart).includes('data-fx-preset="beamAttack"')) {
             throw new Error('Animation panel is missing motion or FX presets.');
           }
-          if (!sw.includes("model-maker-studio-v9")) {
+          if (!sw.includes("model-maker-studio-v10")) {
             throw new Error('Service worker cache was not bumped for installed phone users.');
+          }
+          if (!app.includes("import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';") || !app.includes("ext==='fbx'")) {
+            throw new Error('Animated FBX import is missing.');
+          }
+          if (!app.includes("$('#exportSelectedGlbBtn').onclick") || !app.includes('new GLTFExporter().parseAsync(selected')) {
+            throw new Error('Selected-character GLB animation export is missing.');
           }
           if (!app.includes('function makeFxPreset(kind)')) {
             throw new Error('Animated FX asset builder was not found.');

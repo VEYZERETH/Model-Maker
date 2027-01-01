@@ -8,7 +8,7 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 - Primitives: cube, sphere, cylinder, cone, torus, capsule, plane, rounded box, gear, pipe, rock, stairs, icosphere and torus knot.
 - Starter prop kits: table, chair, crate, barrel, sword and practice mannequin.
 - Original classic block-avatar starters: Human Male, Human Female and Vanguard Armour. Each is built from separate named, rounded geometry parts; creating one automatically selects the GYLPH Block rig preset. The female base uses a slightly narrower waist and a modestly fuller chest silhouette. Hair, face details, shirt, trousers and armour layers are separate editable meshes.
-- Import GLB/GLTF, OBJ and STL. A single-file **GLB** is the most reliable import format.
+- Import GLB/GLTF, animated FBX, OBJ and STL. FBX imports include embedded animation clips where supported by the source; a single-file **GLB** remains the most reliable choice for textures and full scene interchange.
 - Move, rotate, scale, duplicate, mirror-copy, rename, separate grouped parts and delete.
 - Numeric position and size controls, frame/focus selected, front/side/top/perspective views and grid toggle.
 - Smooth shading, wireframe, one-step mesh subdivision, push/pull/smooth sculpting.
@@ -32,7 +32,9 @@ A phone-first browser 3D workspace focused on building props and objects, editin
 ### AI and project safety
 - Image-to-3D through Microsoft TRELLIS.2 hosted on Hugging Face. It uses the Hugging Face token entered in the AI panel at runtime only; the token is not stored in the project, autosave or source files.
 - Local browser autosave through IndexedDB, manual `.mmproj` backup/restore, and scene undo/redo (last eight snapshots).
-- GLB export for meshes, PBR materials and skinning; OBJ/STL exports are static geometry formats.
+- Scene GLB export and selected-character GLB export for meshes, PBR materials, skinning and registered animation clips; OBJ/STL exports are static geometry formats.
+- Animated FBX import through Three.js FBXLoader, with imported clips available in the Animation workspace.
+- Blender/Roblox hand-off guidance for RBXMonkey, Blender2Roblox and Staticaliza's Blender animation toolkit. These are optional desktop tools; the browser app does not install or run Blender/Studio plug-ins.
 - PWA manifest and service worker for installability and caching of the app shell.
 
 ## Phone workflow

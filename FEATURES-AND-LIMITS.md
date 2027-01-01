@@ -5,8 +5,8 @@
 | Object creation | 14 primitives and 6 prop kits | Not a full node-based procedural modeller |
 | Mesh editing | Transform, duplicate, mirror, separate, smooth shading, subdivision, sculpt | No Boolean tools, retopology or advanced remeshing |
 | Materials | PBR colour, roughness, metalness, lighting and UV image textures | No UV unwrap editor |
-| Import | GLB/GLTF, OBJ and STL | Single-file GLB recommended; OBJ MTL and external GLTF resources are not bundled |
-| Export | GLB, OBJ and STL | OBJ/STL do not carry skeletal animation or skinning |
+| Import | GLB/GLTF, animated FBX, OBJ and STL | GLB recommended; FBX sidecar textures/materials may need relinking; OBJ MTL and external GLTF resources are not bundled |
+| Export | Scene GLB and selected-character GLB with registered clips; OBJ and STL | OBJ/STL do not carry skeletal animation or skinning; FBX export is not implemented |
 | Rigging | Human, GYLPH Block Humanoid (22 animation-compatible core names + Root control), quadruped, bird, spider, serpent and simple presets | Presets are starting estimates; inspect and adjust before binding |
 | Skin weights | Proximity-based automatic weights, weight brush, normalization, test bend | Not professional heat/voxel binding; manual cleanup may be needed |
 | Fingers | Palm + five starter chains per hand, drag-to-trace one finger | User chooses each finger and traces it; no full-hand semantic auto-detection |

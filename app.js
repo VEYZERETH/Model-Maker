@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 import {OBJExporter} from 'three/addons/exporters/OBJExporter.js';
@@ -393,10 +394,38 @@ $('#helpBtn').onclick=()=>$('#helpDialog').showModal();$('#closeHelpBtn').onclic
 
 // --- Model import and exports ---
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
-async function import3D(file){const ext=file.name.split('.').pop().toLowerCase();let object,gltfAnimations=[];if(ext==='obj'){object=new OBJLoader().parse(await file.text());}else if(ext==='stl'){const geo=new STLLoader().parse(await file.arrayBuffer());object=new THREE.Group();object.add(mesh(geo,'#9aabbc',file.name.replace(/\.[^.]+$/,'')));}else{const gltf=await new GLTFLoader().parseAsync(await file.arrayBuffer(),'');object=gltf.scene;gltfAnimations=gltf.animations||[];}
-  object.name=file.name.replace(/\.[^.]+$/,'')||'Imported Model';normalizeGroup(object);registerObject(object,'Imported Model');if(gltfAnimations.length)importedClips.set(object,gltfAnimations);refreshImportedAnimations();frameObject(object);toast(gltfAnimations.length?`Model imported with ${gltfAnimations.length} animation clip(s).`:'Model imported. Inspect before rigging.');}
+async function import3D(file){
+  const ext=file.name.split('.').pop().toLowerCase();let object,importedAnimations=[];
+  if(ext==='obj'){
+    object=new OBJLoader().parse(await file.text());
+  }else if(ext==='stl'){
+    const geo=new STLLoader().parse(await file.arrayBuffer());object=new THREE.Group();object.add(mesh(geo,'#9aabbc',file.name.replace(/\\.[^.]+$/,'')));
+  }else if(ext==='fbx'){
+    object=new FBXLoader().parse(await file.arrayBuffer(),'');importedAnimations=object.animations||[];
+  }else{
+    const gltf=await new GLTFLoader().parseAsync(await file.arrayBuffer(),'');object=gltf.scene;importedAnimations=gltf.animations||[];
+  }
+  object.name=file.name.replace(/\\.[^.]+$/,'')||'Imported Model';object.userData.modelMakerImportedFormat=ext;
+  normalizeGroup(object);registerObject(object,'Imported Model');
+  if(importedAnimations.length)importedClips.set(object,importedAnimations);
+  refreshImportedAnimations();frameObject(object);
+  toast(importedAnimations.length?'Model imported with '+importedAnimations.length+' animation clip(s).':'Model imported. Inspect before rigging.');
+}
 $('#importModel').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{toast('Importing model…');await import3D(f);}catch(err){console.error(err);toast(`Import failed: ${err.message||'unsupported file'}`);}};
 $('#exportGlbBtn').onclick=async()=>{try{setStatus('Exporting GLB…',true);const exporter=new GLTFExporter();const clips=world.children.flatMap(o=>importedClips.get(o)||[]);const data=await exporter.parseAsync(world,{binary:true,onlyVisible:true,trs:false,animations:clips});downloadBlob(new Blob([data],{type:'model/gltf-binary'}),'model-maker-scene.glb');setStatus('GLB exported');toast('GLB export complete.');}catch(e){console.error(e);toast(`GLB export failed: ${e.message}`);setStatus('Export failed');}};
+$('#exportSelectedGlbBtn').onclick=async()=>{
+  if(!selected)return toast('Select a character or effect object first.');
+  try{
+    setStatus('Exporting selected GLB…',true);
+    if(selected.userData.modelMakerAnimationDraft?.keys?.length>=2)buildAnimationDraftClip({quiet:true});
+    selected.updateWorldMatrix(true,true);
+    const clips=importedClips.get(selected)||[];
+    const data=await new GLTFExporter().parseAsync(selected,{binary:true,onlyVisible:true,trs:false,animations:clips});
+    const safeName=(selected.name||'character').replace(/[^a-z0-9_-]+/gi,'-').toLowerCase();
+    downloadBlob(new Blob([data],{type:'model/gltf-binary'}),safeName+'.glb');
+    setStatus('Selected GLB exported');toast('Exported '+(selected.name||'selected object')+' with '+clips.length+' animation clip(s).');
+  }catch(error){console.error(error);setStatus('Selected export failed');toast('Selected GLB export failed: '+error.message);}
+};
 $('#exportStlBtn').onclick=()=>{try{world.updateMatrixWorld(true);const data=new STLExporter().parse(world,{binary:true});downloadBlob(new Blob([data],{type:'model/stl'}),'model-maker-scene.stl');toast('STL export complete.');}catch(e){console.error(e);toast('STL export failed.');}};
 $('#exportObjBtn').onclick=()=>{try{world.updateMatrixWorld(true);const data=new OBJExporter().parse(world);downloadBlob(new Blob([data],{type:'text/plain'}),'model-maker-scene.obj');toast('OBJ export complete. Materials and rigging are not included in OBJ.');}catch(e){console.error(e);toast('OBJ export failed.');}};
 
