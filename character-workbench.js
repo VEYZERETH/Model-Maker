@@ -109,6 +109,7 @@ export function buildR15Character({style='male',outfit='casual',headType='human'
   model.userData.modelMakerRigidRig=true;
   model.userData.modelMakerCharacterVersion=3;
   model.userData.modelMakerRigPreset='gylphBlock';
+  model.userData.rigPreferredPreset='gylphBlock';
   model.userData.modelMakerBodyStyle='r15-modular';
   model.userData.modelMakerCharacterStyle=style;
   model.userData.modelMakerOutfit=outfit;
